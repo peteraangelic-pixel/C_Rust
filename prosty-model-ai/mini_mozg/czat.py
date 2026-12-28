@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import kalkulator, logika
 from . import internet as modul_internetu
+from . import samodoskonalenie
 from .baza import BazaDanych
 from .model import NaiwnyBayes, normalizuj
 from .siec import SiecIntencji
@@ -42,7 +43,8 @@ _ODPOWIEDZI = {
               "  • zapamiętać relację: 'zapamiętaj: mruczek jest kot'\n"
               "  • gdy nie wiem — zapytać Wikipedii (jeśli jest internet)\n"
               "  • nauczyć się z dowolnej strony: 'naucz się ze strony https://…'\n"
-              "  • szukać w internecie: 'poszukaj: ile lat ma …'"],
+              "  • szukać w internecie: 'poszukaj: ile lat ma …'\n"
+              "  • 'oceń siebie' — autoocena jakości; 'samodoskonal się' — poprawka z walidacją"],
     "podziekowanie": ["Nie ma za co!", "Miło mi pomóc."],
     "potwierdzenie": ["Rozumiem!", "Jasne, zgadzamy się.", "Dokładnie tak."],
     "przeprosiny": ["Spokojnie, wszystko w porządku.", "Nie ma sprawy — wybaczam."],
@@ -77,6 +79,7 @@ class MiniMozg:
                  dostep_do_internetu: bool = True, uzyj_sieci: bool = False,
                  sciezka_bazy=None, pobierz_strone=None, szukaj_web=None):
         baza = Path(katalog_danych) if katalog_danych else Path(__file__).resolve().parent.parent / "dane"
+        self._katalog = baza
         self.pamiec = Pamiec(pamiec_path or (baza / "pamiec.json"))
         self.szukaj = szukaj or pobierz_z_wikipedii
         self._szukaj_wlasna = szukaj is not None
@@ -85,19 +88,17 @@ class MiniMozg:
         self.dostep_do_internetu = dostep_do_internetu
         self._licznik = 0
 
+        # --- konfiguracja z samodoskonalenia (poprzednie przebiegi pętli)
+        self._konfig = samodoskonalenie.wczytaj_konfig(baza)
+        self._prog = float(self._konfig.get("prog_pewnosci", 0.35))
+
         # --- model intencji uczony od zera na dane/intencje.json
         intencje = json.loads((baza / "intencje.json").read_text(encoding="utf-8"))
-        self.model = NaiwnyBayes()
-        self.model.ucz((tekst, etykieta)
-                       for etykieta, teksty in intencje.items() for tekst in teksty)
-        # --- opcjonalnie: sieć neuronowa od zera (embedding+MLP) na tych samych danych
-        self.siec = None
-        self.model_typ = "naiwny Bayes"
-        if uzyj_sieci:
-            self.siec = SiecIntencji(sorted(intencje))
-            self.siec.ucz((tekst, etykieta)
-                          for etykieta, teksty in intencje.items() for tekst in teksty)
-            self.model_typ = "sieć neuronowa (embedding+MLP)"
+        self._klasy = sorted(intencje)
+        self._przyklady = [(tekst, etykieta)
+                           for etykieta, teksty in intencje.items() for tekst in teksty]
+        self._uzyj_sieci = uzyj_sieci
+        self._trenuj()
         self.ostatnie_zrodlo = "—"
         self.ostatnia_intencja = None
         self.ostatnia_pewnosc = 0.0
@@ -124,6 +125,74 @@ class MiniMozg:
         if m:
             self.pamiec.naucz_relacji(m.group(1), m.group(2))
             return f"Zapamiętane: {m.group(1).strip()} jest {m.group(2).strip()}."
+        return None
+
+    def _trenuj(self):
+        """(Re)trening klasyfikatorów na przykładach (+warianty odmiany, jeśli
+        samodoskonalenie je wcześniej zatwierdziło walidacją)."""
+        przyklady = list(self._przyklady)
+        if self._konfig.get("warianty_odmiany"):
+            przyklady = przyklady + samodoskonalenie.warianty(przyklady)
+        self.model = NaiwnyBayes()
+        self.model.ucz(przyklady)
+        # opcjonalnie: sieć neuronowa od zera (embedding+MLP) na tych samych danych
+        self.siec = None
+        self.model_typ = "naiwny Bayes"
+        if self._uzyj_sieci:
+            self.siec = SiecIntencji(self._klasy)
+            self.siec.ucz(przyklady)
+            self.model_typ = "sieć neuronowa (embedding+MLP)"
+
+    def _zapisz_nieznane(self, tekst: str):
+        """Log pytania bez odpowiedzi (materiał do autooceny i nauki)."""
+        try:
+            sc = Path(self.pamiec.sciezka).parent / "nieznane.log"
+            with sc.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(
+                    {"data": datetime.now().isoformat(timespec="seconds"),
+                     "pytanie": tekst.strip()}, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+
+    # ------------------------------------------------- autoocena / poprawa
+    def _probuj_autoocena(self, tekst: str):
+        low = normalizuj(tekst)
+        if any(w in low for w in ("ocen siebie", "jak ci idzie", "jakosc",
+                                  "raport jakosci")):
+            oc = samodoskonalenie.ocen_szybka(
+                self._katalog,
+                log_sc=Path(self.pamiec.sciezka).parent / "nieznane.log")
+            nz = oc["nieznane"]
+            ostatnie = ", ".join("„%s”" % q for q in nz.get("ostatnie", [])) or "—"
+            return ("Moja autoocena (walidacja krzyżowa na zbiorze intencji):\n"
+                    f"• Bayes 5-fold: {oc['bayes_cv']:.0%}\n"
+                    f"• Słownik: {oc['form_slownika']} form; pokrycie danych "
+                    f"treningowych: {oc['pokrycie_slownikowe']:.0%}\n"
+                    f"• Zbiór intencji: {oc['przykladow']} przykładów, {oc['klas']} klas\n"
+                    f"• Pytania bez odpowiedzi w logu: {nz['liczba']} "
+                    f"(ostatnie: {ostatnie})\n"
+                    "Napisz 'samodoskonal się', a spróbuję się poprawić i zdam "
+                    "raport, czy poprawka przeszła walidację.")
+        if any(w in low for w in ("samodoskonal", "ulepsz sie", "popraw sie",
+                                  "popraw siebie", "ulepsz siebie")):
+            raport = samodoskonalenie.ulepsz(self._katalog)
+            self._konfig = samodoskonalenie.wczytaj_konfig(self._katalog)
+            self._prog = float(self._konfig.get("prog_pewnosci", 0.35))
+            self._trenuj()
+            wal = raport["walidacja_wariantow"]
+            dec = ("przyjmuję warianty odmiany" if wal["decyzja"]
+                   else "odrzucam warianty odmiany (nie poprawiły walidacji)")
+            def pr(x):
+                return f"{x:.0%}" if isinstance(x, float) else "—"
+            return ("Samodoskonalenie wykonane; zapisane w dane/samodoskonalenie.json:\n"
+                    f"• Warianty odmienione zdań: walidacja czysta "
+                    f"{pr(wal['zwykle'])}→{pr(wal['zwykle_z_wariantami'])}, "
+                    f"na zdaniach odmienionych {pr(wal['odmiana'])}→"
+                    f"{pr(wal['odmiana_z_wariantami'])} — {dec}.\n"
+                    f"• Próg pewności intencji: ustawiony walidacyjnie na "
+                    f"{self._prog:.2f} (domyślnie było 0,35).\n"
+                    "• Przetrenowałem modele na nowym ustawieniu. "
+                    "Szczegóły: dane/raport_jakosci.json.")
         return None
 
     # ---------------------------------------------------- nauka z internetu
@@ -212,6 +281,11 @@ class MiniMozg:
         if r:
             self.ostatnie_zrodlo = "internet (nauka/szukanie)"
             return r
+        # 1c) autoocena / samodoskonalenie: "oceń siebie", "samodoskonal się"
+        r = self._probuj_autoocena(tekst)
+        if r:
+            self.ostatnie_zrodlo = "autoocena/samodoskonalenie"
+            return r
         # 2) kalkulator
         r = self._probuj_liczyc(tekst)
         if r:
@@ -271,7 +345,7 @@ class MiniMozg:
                 int_s, pewn_s = self.siec.przewiduj(tekst)
                 if int_s and pewn_s >= 0.5:
                     intencja, pewnosc = int_s, pewn_s
-            prog = 0.35
+            prog = self._prog
             if intencja and pewnosc >= prog:  # krótkie frazy: Bayes daje ~0.4-0.6
                 self.ostatnie_zrodlo = f"intencja ({self.model_typ})"
                 self.ostatnia_intencja = intencja
@@ -296,9 +370,11 @@ class MiniMozg:
                                                          top["opis"], top["url"])
                         self.ostatnie_zrodlo = "internet (web)"
                         return f"Z internetu ({top['url']}): {top['opis']}"
+            self._zapisz_nieznane(tekst)
             return ("Tego jeszcze nie wiem, a nie mam teraz dostępu do internetu "
                     "(albo internet nie odpowiedział). Możesz mnie nauczyć: "
                     f"'naucz się: {temat or tekst.strip('?')} = <odpowiedź>'.")
         # 7) fallback
+        self._zapisz_nieznane(tekst)
         return ("Hmm, tego jeszcze nie rozumiem. Napisz 'pomoc', żeby zobaczyć, "
                 "co umiem — albo mnie czegoś naucz.")

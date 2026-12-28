@@ -2,3 +2,4 @@ __pycache__/
 dane/pamiec.json
 target/
 dane/baza.db
+dane/nieznane.log

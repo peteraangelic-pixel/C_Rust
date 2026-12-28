@@ -1,0 +1,107 @@
+{
+ "data": "2026-12-28T20:41:46",
+ "przed": {
+  "bayes_cv": 0.721,
+  "pokrycie_slownikowe": 0.442,
+  "przykladow": 115,
+  "klas": 11,
+  "form_slownika": 4567,
+  "nieznane": {
+   "liczba": 0,
+   "ostatnie": [],
+   "najczestsze": []
+  }
+ },
+ "walidacja_wariantow": {
+  "zwykle": 0.666,
+  "zwykle_z_wariantami": 0.659,
+  "odmiana": 0.555,
+  "odmiana_z_wariantami": 0.563,
+  "bayes_czyste": 0.721,
+  "bayes_czyste_z_wariantami": 0.689,
+  "decyzja": false
+ },
+ "prog_pewnosci": {
+  "wybrany": 0.3,
+  "tabela": [
+   {
+    "prog": 0.2,
+    "wynik": 39,
+    "przyjete": 90,
+    "poprawne": 73
+   },
+   {
+    "prog": 0.25,
+    "wynik": 43,
+    "przyjete": 79,
+    "poprawne": 67
+   },
+   {
+    "prog": 0.3,
+    "wynik": 46,
+    "przyjete": 61,
+    "poprawne": 56
+   },
+   {
+    "prog": 0.35,
+    "wynik": 43,
+    "przyjete": 52,
+    "poprawne": 49
+   },
+   {
+    "prog": 0.4,
+    "wynik": 43,
+    "przyjete": 49,
+    "poprawne": 47
+   },
+   {
+    "prog": 0.45,
+    "wynik": 37,
+    "przyjete": 40,
+    "poprawne": 39
+   },
+   {
+    "prog": 0.5,
+    "wynik": 26,
+    "przyjete": 29,
+    "poprawne": 28
+   },
+   {
+    "prog": 0.55,
+    "wynik": 24,
+    "przyjete": 24,
+    "poprawne": 24
+   },
+   {
+    "prog": 0.6,
+    "wynik": 15,
+    "przyjete": 15,
+    "poprawne": 15
+   }
+  ],
+  "poprzedni": 0.35
+ },
+ "po": {
+  "bayes_cv": 0.721,
+  "pokrycie_slownikowe": 0.442,
+  "przykladow": 115,
+  "klas": 11,
+  "form_slownika": 4567,
+  "nieznane": {
+   "liczba": 0,
+   "ostatnie": [],
+   "najczestsze": []
+  },
+  "siec_cv": 0.666
+ },
+ "konfig": {
+  "wersja": 1,
+  "data": "2026-12-28T20:41:46",
+  "warianty_odmiany": false,
+  "prog_pewnosci": 0.3
+ },
+ "zapisano": [
+  "samodoskonalenie.json",
+  "raport_jakosci.json"
+ ]
+}

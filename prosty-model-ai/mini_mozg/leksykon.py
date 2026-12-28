@@ -310,8 +310,8 @@ odpowiadac opowiadac spotykac pomagac grac spiewac oddychac machac wzdychac bada
 sprzedac bywac""".split()
 _CZAS_AC2 = "pisac napisac plakac kopac sypac lapac".split()
 _CZAS_IC = """robic mowic uczyc budzic tanczyc placic prosic nosic wozic wrocic kupic
-zrobic dzwonic zdazyc sadzic ustawic zostawic zniszczyc""".split()
-_CZAS_EC = """umiec rozumiec widziec myslec bolec slyszec siedziec musiec""".split()
+zrobic dzwonic zdazyc sadzic ustawic zostawic zniszczyc lubic nienawidzic zzyczyc zobaczyc""".split()
+_CZAS_EC = """umiec rozumiec widziec myslec bolec slyszec siedziec musiec uslyszec zrozumiec""".split()
 _CZAS_OWAC = """pracowac budowac zapisywac malowac planowac organizowac probowac
 gratulowac kupowac gotowac""".split()
 _CZAS_UC = "czuc poczuc".split()
@@ -361,6 +361,13 @@ _CZAS_NIEREG = {
     "spac": ["spie", "spisz", "spi", "spimy", "spicie", "spia", "spalem",
              "spalas", "spal", "spala", "spalo", "spalismy", "spaliscie",
              "spaly", "spali"],
+    "miec": ["mam", "masz", "ma", "mamy", "macie", "maja", "mialem", "miales",
+             "mial", "miala", "mialo", "mialismy", "mialiscie", "mialy", "miali"],
+    "powiedziec": ["powiem", "powiesz", "powie", "powiemy", "powiecie", "powiedza",
+                   "powiedzialem", "powiedziales", "powiedzial", "powiedziala",
+                   "powiedzialismy", "powiedzialiscie"],
+    "bac": ["boje", "boisz", "boi", "boimy", "boicie", "boja", "balem", "bales",
+            "bal", "bala", "balo", "balismy", "baliscie", "baly", "bali"],
 }
 
 # ---------------------------------------------------------------- przymiotniki
@@ -423,6 +430,7 @@ _EXTRA = {
     "wy": "wy", "was": "wy", "wam": "wy", "wami": "wy",
     "on": "on", "niego": "on", "niemu": "on", "nim": "on", "jemu": "on", "go": "on",
     "ona": "ona", "niej": "ona", "nia": "ona",
+    "sie": "sie", "siebie": "sie", "sobie": "sie", "soba": "sie",
     "ono": "ono",
     "oni": "oni", "nich": "oni", "im": "oni",
     "one": "one",

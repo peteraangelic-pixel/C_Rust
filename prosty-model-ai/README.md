@@ -90,6 +90,29 @@ z małym modelem GGUF (llama.cpp) jako osobnym „mózgiem” — to osobny krok
 Budowa bazy od zera: `python3 buduj_baze.py`. Testy: **40/40**.
 Porównanie Bayes vs sieć po zmianie lematów: test 0,64 / 0,68 (było 0,64 / 0,64).
 
+## Samodoskonalenie: autoocena → poprawka → walidacja → akceptacja/odrzucenie
+
+Nasz model nie ma świadomości (nie ma jej żaden obecny system AI — duże modele
+„rozumieją” język statystycznie, z bilionów tokenów treningowych). Ma za to
+**pętlę samodoskonalenia inżynierskiego**, czyli dokładnie mechanizm:
+zmierz błędy → zaproponuj poprawkę → sprawdź na danych trzymanych poza
+treningiem → zachowaj tylko, jeśli pomaga. Komendy w czacie (też CLI
+`python3 samodoskonal.py [--ocena]`):
+
+- `oceń siebie` — autoocena: Bayes CV 5-fold (**72%**), pokrycie słownikowe
+  danych treningowych (**44%**; było 39% — diagnostyka wymusiła uzupełnienie
+  słownika o brakujące czasowniki: mieć, powiedzieć, bać…), rozmiar zbioru
+  i liczba pytań bez odpowiedzi z logu (`dane/nieznane.log`),
+- `samodoskonal się` — próbuje dwóch poprawek i zapisuje wynik walidacji
+  w `dane/samodoskonalenie.json` + `dane/raport_jakosci.json`:
+  - *warianty odmienione zdań treningowych* — na obecnym zbiorze **odrzucone**
+    (sieć: czyste 67%→66%, test odmiany 56%→56%; Bayes 72%→69%),
+  - *próg pewności intencji* — strojony walidacyjnie: **0,35 → 0,30**.
+
+Granica uczciwie: pętla poprawia tylko to, co da się zmierzyć na naszym
+zbiorze i słowniku. Wiedzy znikąd nie tworzy — przybywa jej z nauczania
+użytkownika i internetu (patrz wyżej). Testy: **47/47**.
+
 ## Telefon (przeglądarka)
 
 **Opcja A — podgląd z tej rozmowy (szybko, tymczasowo):** otwórz na telefonie

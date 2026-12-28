@@ -221,7 +221,7 @@ def zbuduj(katalog, zapisz_gz: bool = True) -> dict:
     sciezka = katalog / "baza.db"
     if sciezka.exists():
         sciezka.unlink()
-    baza = BazaDanych(katalog)
+    baza = BazaDanych(katalog, sciezka=sciezka)
     baza.conn.execute("VACUUM")
     baza.conn.commit()
     stat = baza.statystyki()
