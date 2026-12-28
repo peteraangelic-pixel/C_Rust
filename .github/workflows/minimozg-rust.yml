@@ -22,10 +22,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Testy jednostkowe lib (lematyzacja, Bayes, siec)
-        run: cargo test --release --lib --manifest-path prosty-model-ai/rust/Cargo.toml 2>&1 | tee /tmp/cargo-test.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Test lib lematyzacja
+        id: t1
+        continue-on-error: true
+        run: cargo test --release --lib lematy_dzialaja --manifest-path prosty-model-ai/rust/Cargo.toml
+      - name: Test lib Bayes
+        id: t2
+        continue-on-error: true
+        run: cargo test --release --lib bayes_uczy --manifest-path prosty-model-ai/rust/Cargo.toml
+      - name: Test lib siec neuronowa
+        id: t3
+        continue-on-error: true
+        run: cargo test --release --lib siec_uczy --manifest-path prosty-model-ai/rust/Cargo.toml
       - name: Budowa binarki CLI
-        run: cargo build --release --manifest-path prosty-model-ai/rust/Cargo.toml 2>&1 | tee /tmp/cargo-build.log; test ${PIPESTATUS[0]} -eq 0
+        id: build
+        continue-on-error: true
+        run: cargo build --release --manifest-path prosty-model-ai/rust/Cargo.toml
+      - name: Podsumowanie diagnostyki (fail jesli ktorykolwiek krok wyzej padl)
+        if: always()
+        run: |
+          echo "lematy=${{ steps.t1.outcome }} bayes=${{ steps.t2.outcome }} siec=${{ steps.t3.outcome }} build=${{ steps.build.outcome }}"
+          test "${{ steps.t1.outcome }}" = "success" && test "${{ steps.t2.outcome }}" = "success" && test "${{ steps.t3.outcome }}" = "success" && test "${{ steps.build.outcome }}" = "success"
       - name: Zapisz logi cargo (artefakt diagnostyczny)
         if: failure()
         uses: actions/upload-artifact@v4
