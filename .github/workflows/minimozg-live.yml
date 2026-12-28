@@ -23,7 +23,7 @@ on:
       - ".github/workflows/minimozg-live.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: minimozg-live
@@ -64,6 +64,14 @@ jobs:
           echo "MiniMozg zyje pod adresem: $URL" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=MiniMozgNaZywo::$URL"
           echo "MiniMozg zyje pod adresem: $URL"
+          # adres takze do repo (bot-commit jak raporty CI): dzieki temu da sie
+          # go odczytac z gitt przez API, bez czekania na koniec joba
+          printf '# MiniMozg na zywo\n\n%s\n\nWystawione %s UTC. Job Actions konczy sie po uplywie czasu albo anulowaniu w UI.\n' "$URL" "$(date -u +%F_%T)" > ADRES-LIVE.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ADRES-LIVE.md
+          git commit -m "minimozg-live: adres tunelu [skip ci]" >/dev/null
+          git push origin "HEAD:$GITHUB_REF_NAME" 
       - name: Heartbeat (dlugi krok - serwer zyje w tle)
         run: |
           echo "Start: $(cat /tmp/tunel-url.txt)"
