@@ -56,7 +56,7 @@ class TestMozgZSiecia(unittest.TestCase):
             m.odpowiedz("cześć")
             self.assertIn("intencja", m.ostatnie_zrodlo)
             # pytanie faktyczne nieznane offline nie moze zakonczyc sie intencją
-            r = m.odpowiedz("jaka jest stolica Norwegii?")
+            r = m.odpowiedz("jaka jest stolica Islandii?")
             self.assertEqual(m.ostatnie_zrodlo, "nie wiem")
             self.assertIn("jeszcze nie wiem", r)
 

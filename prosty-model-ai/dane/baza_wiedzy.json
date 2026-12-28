@@ -1,24 +1,646 @@
 {
-  "qa": [
-    {"pytania": ["jaka jest stolica polski", "stolica polski"], "odpowiedz": "Stolicą Polski jest Warszawa."},
-    {"pytania": ["jaka jest stolica francji", "stolica francji"], "odpowiedz": "Stolicą Francji jest Paryż."},
-    {"pytania": ["jaka jest stolica niemiec", "stolica niemiec"], "odpowiedz": "Stolicą Niemiec jest Berlin."},
-    {"pytania": ["jaka jest stolica japonii", "stolica japonii"], "odpowiedz": "Stolicą Japonii jest Tokio."},
-    {"pytania": ["jaka jest stolica stanów zjednoczonych", "stolica usa"], "odpowiedz": "Stolicą USA jest Waszyngton."},
-    {"pytania": ["jaka jest największa planeta układu słonecznego", "największa planeta"], "odpowiedz": "Największą planetą jest Jowisz."},
-    {"pytania": ["jaka planeta jest najbliżej słońca"], "odpowiedz": "Najbliżej Słońca krąży Merkury."},
-    {"pytania": ["jaki jest największy ocean"], "odpowiedz": "Największy ocean to Spokojny."},
-    {"pytania": ["kto napisał pana tadeusza"], "odpowiedz": "Pana Tadeusza napisał Adam Mickiewicz."},
-    {"pytania": ["kto napisał lalkę"], "odpowiedz": "Lalkę napisał Bolesław Prus."},
-    {"pytania": ["jaki jest symbol chemiczny wody", "symbol wody", "wzór wody"], "odpowiedz": "Wzór chemiczny wody to H2O."},
-    {"pytania": ["jaki jest symbol tlenu"], "odpowiedz": "Symbol chemiczny tlenu to O."},
-    {"pytania": ["ile dni ma tydzień", "ile dni w tygodniu"], "odpowiedz": "Tydzień ma 7 dni."},
-    {"pytania": ["ile minut ma godzina"], "odpowiedz": "Godzina ma 60 minut."},
-    {"pytania": ["ile godzin ma doba"], "odpowiedz": "Doba ma 24 godziny."},
-    {"pytania": ["jaka jest najwyższa góra polski"], "odpowiedz": "Najwyższa góra Polski to Rysy (2499 m n.p.m.)."},
-    {"pytania": ["kto namalował mona lisę", "kto namalował mona lisa"], "odpowiedz": "Mona Lisę namalował Leonardo da Vinci."},
-    {"pytania": ["jak nazywa się nasza galaktyka", "nasza galaktyka"], "odpowiedz": "Nasza galaktyka to Droga Mleczna."},
-    {"pytania": ["jakim językiem mówi się w brazylii"], "odpowiedz": "W Brazylii mówi się po portugalsku."},
-    {"pytania": ["ile nóg ma pająk"], "odpowiedz": "Pająk ma 8 nóg."}
-  ]
+ "qa": [
+  {
+   "pytania": [
+    "jaka jest stolica polski",
+    "stolica polski"
+   ],
+   "odpowiedz": "Stolicą Polski jest Warszawa."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica francji",
+    "stolica francji"
+   ],
+   "odpowiedz": "Stolicą Francji jest Paryż."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica niemiec",
+    "stolica niemiec"
+   ],
+   "odpowiedz": "Stolicą Niemiec jest Berlin."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica japonii",
+    "stolica japonii"
+   ],
+   "odpowiedz": "Stolicą Japonii jest Tokio."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica stanów zjednoczonych",
+    "stolica usa"
+   ],
+   "odpowiedz": "Stolicą USA jest Waszyngton."
+  },
+  {
+   "pytania": [
+    "jaka jest największa planeta układu słonecznego",
+    "największa planeta"
+   ],
+   "odpowiedz": "Największą planetą jest Jowisz."
+  },
+  {
+   "pytania": [
+    "jaka planeta jest najbliżej słońca"
+   ],
+   "odpowiedz": "Najbliżej Słońca krąży Merkury."
+  },
+  {
+   "pytania": [
+    "jaki jest największy ocean"
+   ],
+   "odpowiedz": "Największy ocean to Spokojny."
+  },
+  {
+   "pytania": [
+    "kto napisał pana tadeusza"
+   ],
+   "odpowiedz": "Pana Tadeusza napisał Adam Mickiewicz."
+  },
+  {
+   "pytania": [
+    "kto napisał lalkę"
+   ],
+   "odpowiedz": "Lalkę napisał Bolesław Prus."
+  },
+  {
+   "pytania": [
+    "jaki jest symbol chemiczny wody",
+    "symbol wody",
+    "wzór wody"
+   ],
+   "odpowiedz": "Wzór chemiczny wody to H2O."
+  },
+  {
+   "pytania": [
+    "jaki jest symbol tlenu"
+   ],
+   "odpowiedz": "Symbol chemiczny tlenu to O."
+  },
+  {
+   "pytania": [
+    "ile dni ma tydzień",
+    "ile dni w tygodniu"
+   ],
+   "odpowiedz": "Tydzień ma 7 dni."
+  },
+  {
+   "pytania": [
+    "ile minut ma godzina"
+   ],
+   "odpowiedz": "Godzina ma 60 minut."
+  },
+  {
+   "pytania": [
+    "ile godzin ma doba"
+   ],
+   "odpowiedz": "Doba ma 24 godziny."
+  },
+  {
+   "pytania": [
+    "jaka jest najwyższa góra polski"
+   ],
+   "odpowiedz": "Najwyższa góra Polski to Rysy (2499 m n.p.m.)."
+  },
+  {
+   "pytania": [
+    "kto namalował mona lisę",
+    "kto namalował mona lisa"
+   ],
+   "odpowiedz": "Mona Lisę namalował Leonardo da Vinci."
+  },
+  {
+   "pytania": [
+    "jak nazywa się nasza galaktyka",
+    "nasza galaktyka"
+   ],
+   "odpowiedz": "Nasza galaktyka to Droga Mleczna."
+  },
+  {
+   "pytania": [
+    "jakim językiem mówi się w brazylii"
+   ],
+   "odpowiedz": "W Brazylii mówi się po portugalsku."
+  },
+  {
+   "pytania": [
+    "ile nóg ma pająk"
+   ],
+   "odpowiedz": "Pająk ma 8 nóg."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica wielkiej brytanii",
+    "stolica wielkiej brytanii"
+   ],
+   "odpowiedz": "Stolicą Wielkiej Brytanii jest Londyn."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica wloch",
+    "stolica wloch"
+   ],
+   "odpowiedz": "Stolicą Włoch jest Rzym."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica hiszpanii",
+    "stolica hiszpanii"
+   ],
+   "odpowiedz": "Stolicą Hiszpanii jest Madryt."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica kanady",
+    "stolica kanady"
+   ],
+   "odpowiedz": "Stolicą Kanady jest Ottawa."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica australii",
+    "stolica australii"
+   ],
+   "odpowiedz": "Stolicą Australii jest Canberra."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica chin",
+    "stolica chin"
+   ],
+   "odpowiedz": "Stolicą Chin jest Pekin."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica indii",
+    "stolica indii"
+   ],
+   "odpowiedz": "Stolicą Indii jest Nowe Delhi."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica rosji",
+    "stolica rosji"
+   ],
+   "odpowiedz": "Stolicą Rosji jest Moskwa."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica ukrainy",
+    "stolica ukrainy"
+   ],
+   "odpowiedz": "Stolicą Ukrainy jest Kijów."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica czech",
+    "stolica czech"
+   ],
+   "odpowiedz": "Stolicą Czech jest Praga."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica slowacji",
+    "stolica slowacji"
+   ],
+   "odpowiedz": "Stolicą Słowacji jest Bratysława."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica wegr",
+    "stolica wegr"
+   ],
+   "odpowiedz": "Stolicą Węgier jest Budapeszt."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica austrii",
+    "stolica austrii"
+   ],
+   "odpowiedz": "Stolicą Austrii jest Wiedeń."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica szwajcarii",
+    "stolica szwajcarii"
+   ],
+   "odpowiedz": "Stolicą Szwajcarii jest Berno."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica szwecji",
+    "stolica szwecji"
+   ],
+   "odpowiedz": "Stolicą Szwecji jest Sztokholm."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica norwegii",
+    "stolica norwegii"
+   ],
+   "odpowiedz": "Stolicą Norwegii jest Oslo."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica finlandii",
+    "stolica finlandii"
+   ],
+   "odpowiedz": "Stolicą Finlandii jest Helsinki."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica danii",
+    "stolica danii"
+   ],
+   "odpowiedz": "Stolicą Danii jest Kopenhaga."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica holandii",
+    "stolica holandii"
+   ],
+   "odpowiedz": "Stolicą Holandii jest Amsterdam."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica belgii",
+    "stolica belgii"
+   ],
+   "odpowiedz": "Stolicą Belgii jest Bruksela."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica portugalii",
+    "stolica portugalii"
+   ],
+   "odpowiedz": "Stolicą Portugalii jest Lizbona."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica grecji",
+    "stolica grecji"
+   ],
+   "odpowiedz": "Stolicą Grecji są Ateny."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica turcji",
+    "stolica turcji"
+   ],
+   "odpowiedz": "Stolicą Turcji jest Ankara."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica egiptu",
+    "stolica egiptu"
+   ],
+   "odpowiedz": "Stolicą Egiptu jest Kair."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica brazylii",
+    "stolica brazylii"
+   ],
+   "odpowiedz": "Stolicą Brazylii jest Brasília."
+  },
+  {
+   "pytania": [
+    "jaka jest stolica korei poludniowej",
+    "stolica korei"
+   ],
+   "odpowiedz": "Stolicą Korei Południowej jest Seul."
+  },
+  {
+   "pytania": [
+    "jaka jest najdluzsza rzeka polski",
+    "najdluzsza rzeka polski"
+   ],
+   "odpowiedz": "Najdłuższą rzeką Polski jest Wisła (1047 km)."
+  },
+  {
+   "pytania": [
+    "jaka jest najdluzsza rzeka swiata",
+    "najdluzsza rzeka swiata"
+   ],
+   "odpowiedz": "Najdłuższą rzeką świata jest Nil (ok. 6650 km)."
+  },
+  {
+   "pytania": [
+    "jakie jest najwieksze jezioro polski",
+    "najwieksze jezioro polski"
+   ],
+   "odpowiedz": "Największym jeziorem Polski są Śniardwy."
+  },
+  {
+   "pytania": [
+    "jaki jest najwyzszy szczyt swiata",
+    "najwyzszy szczyt swiata"
+   ],
+   "odpowiedz": "Najwyższym szczytem świata jest Mount Everest (8848 m n.p.m.)."
+  },
+  {
+   "pytania": [
+    "ile wojewodztw jest w polsce",
+    "ile wojewodztw"
+   ],
+   "odpowiedz": "W Polsce jest 16 województw."
+  },
+  {
+   "pytania": [
+    "nad jakim morzem lezy polska",
+    "morze polska"
+   ],
+   "odpowiedz": "Polska leży nad Morzem Bałtyckim."
+  },
+  {
+   "pytania": [
+    "ktora planeta jest trzecia od slonca",
+    "trzecia planeta od slonca"
+   ],
+   "odpowiedz": "Trzecią planetą od Słońca jest Ziemia."
+  },
+  {
+   "pytania": [
+    "czym jest ksiezyc",
+    "ksiezyc satelita"
+   ],
+   "odpowiedz": "Księżyc jest naturalnym satelitą Ziemi."
+  },
+  {
+   "pytania": [
+    "czym jest slonce",
+    "czym jest slonce"
+   ],
+   "odpowiedz": "Słońce jest gwiazdą osiową naszego Układu Słonecznego."
+  },
+  {
+   "pytania": [
+    "co to jest rok swietlny",
+    "rok swietlny"
+   ],
+   "odpowiedz": "Rok świetlny to jednostka odległości: droga, jaką światło przebywa w rok."
+  },
+  {
+   "pytania": [
+    "ile dni ma rok",
+    "ile dni w roku"
+   ],
+   "odpowiedz": "Rok ma 365 dni, a w roku przestępnym 366."
+  },
+  {
+   "pytania": [
+    "w jakiej temperaturze wrze woda",
+    "temperatura wrzenia wody"
+   ],
+   "odpowiedz": "Woda wrze w temperaturze 100°C (na poziomie morza)."
+  },
+  {
+   "pytania": [
+    "jakie zwierzatko nazywa sie najwiekszym zwierzeciem ladowym",
+    "najwieksze zwierze ladowe"
+   ],
+   "odpowiedz": "Największym zwierzęciem lądowym jest słoń afrykański."
+  },
+  {
+   "pytania": [
+    "jakie jest najszybsze zwierze ladowe",
+    "najszybsze zwierze"
+   ],
+   "odpowiedz": "Najszybszym zwierzęciem lądowym jest gepard."
+  },
+  {
+   "pytania": [
+    "jakie zwierze produkuje miod",
+    "ktore zwierze produkuje miod"
+   ],
+   "odpowiedz": "Miód produkują pszczoły."
+  },
+  {
+   "pytania": [
+    "czym oddychaja ryby",
+    "jak oddychaja ryby"
+   ],
+   "odpowiedz": "Ryby oddychają skrzelami, pobierając tlen rozpuszczony w wodzie."
+  },
+  {
+   "pytania": [
+    "czy nietoperz jest ptakiem",
+    "nietoperz ptak ssak"
+   ],
+   "odpowiedz": "Nietoperz nie jest ptakiem — to ssak, który potrafi latać."
+  },
+  {
+   "pytania": [
+    "co robi serce",
+    "funkcja serca"
+   ],
+   "odpowiedz": "Serce pompuje krew i rozprowadza ją po całym ciele."
+  },
+  {
+   "pytania": [
+    "ile kosci ma dorosly czlowiek",
+    "ile kosci czlowiek"
+   ],
+   "odpowiedz": "Dorosły człowiek ma 206 kości."
+  },
+  {
+   "pytania": [
+    "jaka jest prawidlowa temperatura ciala",
+    "temperatura ciala"
+   ],
+   "odpowiedz": "Prawidłowa temperatura ciała człowieka to około 36,6°C."
+  },
+  {
+   "pytania": [
+    "ile zebow ma dorosly czlowiek",
+    "ile zebow dorosly"
+   ],
+   "odpowiedz": "Dorosły człowiek ma zwykle 32 zęby."
+  },
+  {
+   "pytania": [
+    "jaki jest najwiekszy narzad ciala",
+    "najwiekszy narzad"
+   ],
+   "odpowiedz": "Największym narządem ciała człowieka jest skóra."
+  },
+  {
+   "pytania": [
+    "jaki numer ma telefon alarmowy",
+    "numer alarmowy"
+   ],
+   "odpowiedz": "Ogólny numer alarmowy w Polsce to 112."
+  },
+  {
+   "pytania": [
+    "ile sekund ma minuta",
+    "sekund w minucie"
+   ],
+   "odpowiedz": "Minuta ma 60 sekund."
+  },
+  {
+   "pytania": [
+    "ile kolorow ma tencza",
+    "kolorow tenczy"
+   ],
+   "odpowiedz": "Tęcza ma 7 kolorów."
+  },
+  {
+   "pytania": [
+    "ile kontynentow jest na ziemi",
+    "ile kontynentow"
+   ],
+   "odpowiedz": "Na Ziemi jest 7 kontynentów."
+  },
+  {
+   "pytania": [
+    "jaki jest najzimniejszy kontynent",
+    "najzimniejszy kontynent"
+   ],
+   "odpowiedz": "Najzimniejszym kontynentem jest Antarktyda."
+  },
+  {
+   "pytania": [
+    "kiedy zaczela sie druga wojna swiatowa",
+    "poczatek drugiej wojny swiatowej"
+   ],
+   "odpowiedz": "Druga wojna światowa zaczęła się 1 września 1939 roku."
+  },
+  {
+   "pytania": [
+    "kiedy polska odzyskala niepodleglosc",
+    "odzyskanie niepodleglosci polski"
+   ],
+   "odpowiedz": "Polska odzyskała niepodległość w 1918 roku."
+  },
+  {
+   "pytania": [
+    "kiedy uchwalono konstytucje 3 maja",
+    "konstytucja 3 maja rok"
+   ],
+   "odpowiedz": "Konstytucję 3 maja uchwalono w 1791 roku."
+  },
+  {
+   "pytania": [
+    "kto to byl mikolaj kopernik",
+    "mikolaj kopernik"
+   ],
+   "odpowiedz": "Mikołaj Kopernik był astronomem, który opisał ruch planet wokół Słońca."
+  },
+  {
+   "pytania": [
+    "kto to byla maria sklodowska-curie",
+    "maria sklodowska curie"
+   ],
+   "odpowiedz": "Maria Skłodowska-Curie była fizyczką i chemiczką, dwukrotną laureatką Nagrody Nobla."
+  },
+  {
+   "pytania": [
+    "ile liter ma alfabet polski",
+    "liter alfabet polski"
+   ],
+   "odpowiedz": "Alfabet polski ma 32 litery."
+  },
+  {
+   "pytania": [
+    "ile samoglosek ma jezyk polski",
+    "ile samoglosek"
+   ],
+   "odpowiedz": "Język polski ma 8 samogłosek: a, e, i, o, u, y, ą, ę."
+  },
+  {
+   "pytania": [
+    "ilu zawodnikow ma druzyna pilki noznej",
+    "pilka nozna ilu zawodnikow"
+   ],
+   "odpowiedz": "Drużyna piłki nożnej ma 11 zawodników na boisku."
+  },
+  {
+   "pytania": [
+    "co ile lat odbywaja sie igrzyska olimpijskie",
+    "igrzyska co ile lat"
+   ],
+   "odpowiedz": "Igrzyska olimpijskie letnie odbywają się co 4 lata."
+  },
+  {
+   "pytania": [
+    "z czego piecze sie chleb",
+    "z czego chleb"
+   ],
+   "odpowiedz": "Chleb piecze się z mąki, wody, drożdży i soli."
+  },
+  {
+   "pytania": [
+    "skad bierze sie mleko",
+    "skad mleko"
+   ],
+   "odpowiedz": "Mleko daje głównie krowa; pijamy też mleko kozie i owcze."
+  },
+  {
+   "pytania": [
+    "jakie zwierze znosi jajka",
+    "ktore zwierze znosi jajka"
+   ],
+   "odpowiedz": "Jajka znoszą między innymi kury i inne ptaki."
+  },
+  {
+   "pytania": [
+    "co to jest internet",
+    "czym jest internet"
+   ],
+   "odpowiedz": "Internet to globalna sieć połączonych komputerów, które wymieniają dane."
+  },
+  {
+   "pytania": [
+    "do czego sluzy komputer",
+    "funkcje komputera"
+   ],
+   "odpowiedz": "Komputer służy do przetwarzania danych: liczenia, pisania, komunikacji i przechowywania informacji."
+  },
+  {
+   "pytania": [
+    "czym oddycha czlowiek",
+    "jak oddycha czlowiek"
+   ],
+   "odpowiedz": "Człowiek oddycha płucami, pobierając tlen z powietrza."
+  },
+  {
+   "pytania": [
+    "co wytwarzaja rosliny w procesie fotosyntezy",
+    "fotosynteza co wytwarza"
+   ],
+   "odpowiedz": "W fotosyntezie rośliny wytwarzają tlen i cukry z wody i dwutlenku węgla."
+  },
+  {
+   "pytania": [
+    "jaki ocean jest najwiekszy",
+    "najwiekszy ocean swiata"
+   ],
+   "odpowiedz": "Największym oceanem jest Ocean Spokojny."
+  },
+  {
+   "pytania": [
+    "jaka gora jest najwyzsza w polsce",
+    "najwyzsza gora polski 2"
+   ],
+   "odpowiedz": "Najwyższą górą Polski są Rysy (2499 m n.p.m.)."
+  },
+  {
+   "pytania": [
+    "jak nazywa sie stolica polski",
+    "stolica polski 2"
+   ],
+   "odpowiedz": "Stolicą Polski jest Warszawa."
+  },
+  {
+   "pytania": [
+    "ile godzin snu potrzebuje dorosly czlowiek",
+    "ile snu potrzebuje czlowiek"
+   ],
+   "odpowiedz": "Dorosły człowiek potrzebuje zwykle około 7–9 godzin snu."
+  }
+ ]
 }

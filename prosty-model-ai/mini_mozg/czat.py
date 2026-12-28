@@ -2,6 +2,7 @@
 
 Kolejność rozumowania (odpowiedz):
  1. nauczanie      "naucz się: <pytanie> = <odpowiedź>" / "zapamiętaj: x jest y"
+ 1b. nauka z WWW   "naucz się ze strony <url>", "poszukaj: <pytanie>"
  2. kalkulator      "policz 2+3*4", "ile to 15% z 200?"
  3. logika          "wszyscy koty sa zwierzeta; mruczek jest kot; czy mruczek jest zwierzeta?"
  4. baza wiedzy + pamięć (pytania znane / nauczone)
@@ -18,6 +19,8 @@ from datetime import datetime
 from pathlib import Path
 
 from . import kalkulator, logika
+from . import internet as modul_internetu
+from .baza import BazaDanych
 from .model import NaiwnyBayes, normalizuj
 from .siec import SiecIntencji
 from .wiedza import Pamiec, pobierz_z_wikipedii, temat_z_pytania
@@ -37,7 +40,9 @@ _ODPOWIEDZI = {
               "  • wnioskować: 'wszyscy koty sa zwierzeta; mruczek jest kot; czy mruczek jest zwierzeta?'\n"
               "  • nauczyć się nowego: 'naucz się: stolica Norwegii = Oslo'\n"
               "  • zapamiętać relację: 'zapamiętaj: mruczek jest kot'\n"
-              "  • gdy nie wiem — zapytać Wikipedii (jeśli jest internet)"],
+              "  • gdy nie wiem — zapytać Wikipedii (jeśli jest internet)\n"
+              "  • nauczyć się z dowolnej strony: 'naucz się ze strony https://…'\n"
+              "  • szukać w internecie: 'poszukaj: ile lat ma …'"],
     "podziekowanie": ["Nie ma za co!", "Miło mi pomóc."],
     "potwierdzenie": ["Rozumiem!", "Jasne, zgadzamy się.", "Dokładnie tak."],
     "przeprosiny": ["Spokojnie, wszystko w porządku.", "Nie ma sprawy — wybaczam."],
@@ -69,10 +74,14 @@ _PYTANIE_FAKTYCZNE = ("jaka", "jaki", "jakie", "kto", "gdzie", "kiedy", "co", "c
 
 class MiniMozg:
     def __init__(self, katalog_danych=None, pamiec_path=None, szukaj=None,
-                 dostep_do_internetu: bool = True, uzyj_sieci: bool = False):
+                 dostep_do_internetu: bool = True, uzyj_sieci: bool = False,
+                 sciezka_bazy=None, pobierz_strone=None, szukaj_web=None):
         baza = Path(katalog_danych) if katalog_danych else Path(__file__).resolve().parent.parent / "dane"
         self.pamiec = Pamiec(pamiec_path or (baza / "pamiec.json"))
         self.szukaj = szukaj or pobierz_z_wikipedii
+        self._szukaj_wlasna = szukaj is not None
+        self._pobierz_strone = pobierz_strone
+        self._szukaj_web = szukaj_web
         self.dostep_do_internetu = dostep_do_internetu
         self._licznik = 0
 
@@ -98,6 +107,11 @@ class MiniMozg:
         for wpis in json.loads((baza / "baza_wiedzy.json").read_text(encoding="utf-8"))["qa"]:
             for p in wpis["pytania"]:
                 self.baza_qa[normalizuj(p).strip(" ?")] = wpis["odpowiedz"]
+        # --- baza SQLite: fakty (FTS po lematach), formy, zdania z internetu
+        try:
+            self.baza_danych = BazaDanych(baza, sciezka=sciezka_bazy)
+        except Exception:
+            self.baza_danych = None   # baza jest dodatkiem, nie warunkiem startu
 
     # ------------------------------------------------------------- nauczanie
     def _probuj_nauczyc(self, tekst: str):
@@ -110,6 +124,48 @@ class MiniMozg:
         if m:
             self.pamiec.naucz_relacji(m.group(1), m.group(2))
             return f"Zapamiętane: {m.group(1).strip()} jest {m.group(2).strip()}."
+        return None
+
+    # ---------------------------------------------------- nauka z internetu
+    def _probuj_internetowa_nauka(self, tekst: str):
+        t = tekst.strip()
+        low = normalizuj(t)
+        m_url = re.search(r"https?://[^\s\"']+", t)
+        if m_url and any(w in low for w in ("naucz sie", "przeczytaj", "wczytaj",
+                                            "zapamietaj strone", "pobierz strone")):
+            url = m_url.group(0).rstrip(".,)\"")
+            if not self.dostep_do_internetu and self._pobierz_strone is None:
+                return ("Chciałbym pobrać tę stronę, ale mam wyłączony dostęp "
+                        "do internetu.")
+            pobierz = self._pobierz_strone or modul_internetu.pobierz_strone
+            strona = pobierz(url)
+            if not strona:
+                return ("Nie udało mi się pobrać tej strony (brak internetu, "
+                        "zły adres albo błąd sieci).")
+            if self.baza_danych is None:
+                return (f"Pobrałem stronę „{strona['tytul']}”, ale baza danych "
+                        "jest niedostępna, więc nie mogę jej zapamiętać.")
+            st = self.baza_danych.zapisz_strone(strona["url"], strona["tytul"],
+                                                 strona["zdania"])
+            return (f"Pobrałem stronę „{strona['tytul']}” i zapisałem {st['zdania']} "
+                    f"zdań oraz {st['formy']} nowych form słów w lokalnej bazie. "
+                    "Zapytaj mnie teraz o coś z tej strony.")
+        m = re.match(r"(?i)(?:poszukaj|szukaj|znajdz|sprawdz)"
+                     r"(?:\s+w\s+(?:internecie|sieci))?\s*:?\s+(.+)$", t)
+        if m:
+            pytanie = m.group(1).strip(" ?")
+            if not self.dostep_do_internetu and self._szukaj_web is None:
+                return "Mam wyłączony dostęp do internetu, więc nie mogę szukać."
+            szukaj = self._szukaj_web or modul_internetu.szukaj_w_interniecie
+            wyn = szukaj(pytanie)
+            if not wyn:
+                return "Nie znalazłem nic w internecie (albo nie mam połączenia)."
+            top = wyn[0]
+            if self.baza_danych is not None:
+                self.baza_danych.zapisz_fakt(pytanie, top["opis"], top["url"])
+            zrodla = "; ".join(w["url"] for w in wyn[:3])
+            return (f"Znalazłem: {top['opis']} Źródła: {zrodla} "
+                    "(zapamiętałem to w bazie.)")
         return None
 
     # ------------------------------------------------------------- kalkulator
@@ -151,6 +207,11 @@ class MiniMozg:
         if r:
             self.ostatnie_zrodlo = "pamięć (nauczanie)"
             return r
+        # 1b) nauka z internetu: "naucz się ze strony <url>", "poszukaj: <q>"
+        r = self._probuj_internetowa_nauka(tekst)
+        if r:
+            self.ostatnie_zrodlo = "internet (nauka/szukanie)"
+            return r
         # 2) kalkulator
         r = self._probuj_liczyc(tekst)
         if r:
@@ -174,11 +235,23 @@ class MiniMozg:
         if temat in self.baza_qa:
             self.ostatnie_zrodlo = "baza wiedzy"
             return self.baza_qa[temat]
-        # 4b) zegar: aktualna data i godzina (nie wymaga intencji ani internetu)
+        # 4a) zegar: aktualna data i godzina (nie wymaga intencji ani internetu)
+        #     (przed FTS: 'ktora jest godzina' nie moze trafic w fakt 'ile minut...')
         r = _probuj_czas(tekst)
         if r:
             self.ostatnie_zrodlo = "zegar (data i czas)"
             return r
+        # 4b) baza SQLite: dopasowanie po lematach + zdania nauczone z WWW
+        if self.baza_danych is not None:
+            r = self.baza_danych.zapytaj(tekst)
+            if r:
+                self.ostatnie_zrodlo = "baza SQLite (lokalna)"
+                return r
+            traf = self.baza_danych.szukaj_w_zdaniach(tekst)
+            if traf:
+                zdanie, zrodlo_url = traf
+                self.ostatnie_zrodlo = "internet (nauczone zdanie)"
+                return f"{zdanie} (źródło: {zrodlo_url})"
         # 5) intencje rozmowne. Strażnik: pytanie faktyczne (jaka/kto/co...)
         # omija intencje i idzie do internetu — sieć bywa przepewna poza danymi,
         # a Bayes ma tu konserwatywne pewności. Wyjątki konwersacyjne (co
@@ -213,6 +286,16 @@ class MiniMozg:
                 if wynik:
                     self.ostatnie_zrodlo = "internet (Wikipedia)"
                     return f"Z internetu (Wikipedia): {wynik}"
+                if not self._szukaj_wlasna:   # brak wstrzykniętego mocka -> szeroki web
+                    wyn = (self._szukaj_web
+                           or modul_internetu.szukaj_w_interniecie)(temat or tekst)
+                    if wyn:
+                        top = wyn[0]
+                        if self.baza_danych is not None:
+                            self.baza_danych.zapisz_fakt(temat or tekst,
+                                                         top["opis"], top["url"])
+                        self.ostatnie_zrodlo = "internet (web)"
+                        return f"Z internetu ({top['url']}): {top['opis']}"
             return ("Tego jeszcze nie wiem, a nie mam teraz dostępu do internetu "
                     "(albo internet nie odpowiedział). Możesz mnie nauczyć: "
                     f"'naucz się: {temat or tekst.strip('?')} = <odpowiedź>'.")

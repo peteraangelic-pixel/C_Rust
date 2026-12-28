@@ -84,7 +84,7 @@ class TestRozmowaIModel(unittest.TestCase):
         self.assertIn("Warszawa", self.m.odpowiedz("jaka jest stolica Polski?"))
 
     def test_nie_wiem_offline_podpowiada_nauczenie(self):
-        r = self.m.odpowiedz("jaka jest stolica Norwegii?")
+        r = self.m.odpowiedz("jaka jest stolica Islandii?")
         self.assertIn("jeszcze nie wiem", r)
         self.assertIn("naucz się", r)
 
@@ -96,8 +96,8 @@ class TestRozmowaIModel(unittest.TestCase):
 
     def test_internet_gdy_nie_wie(self):
         m = MiniMozg(pamiec_path=Path(self._tmp.name) / "p2.json",
-                     szukaj=lambda temat: "Oslo jest stolicą Norwegii (mock).")
-        self.assertIn("Wikipedia", m.odpowiedz("jaka jest stolica Norwegii?"))
+                     szukaj=lambda temat: "Reykjavik jest stolicą Islandii (mock).")
+        self.assertIn("Wikipedia", m.odpowiedz("jaka jest stolica Islandii?"))
 
 
 class _FakeOdp:
@@ -131,7 +131,41 @@ class TestJezyk(unittest.TestCase):
         for forma in ("kot", "koty", "kotem", "kotów", "kota", "kotami"):
             self.assertEqual(lematyzuj(forma.replace("ó", "o")), "kot", forma)
         self.assertEqual(lematyzuj("pomocy"), "pomoc")
-        self.assertEqual(lematyzuj("zdrowy"), lematyzuj("zdrowie"))
+        # zdrowy (przymiotnik) i zdrowie (rzeczownik) to RÓŻNE lematy:
+        self.assertEqual(lematyzuj("zdrowy"), "zdrowy")
+        self.assertEqual(lematyzuj("zdrowie"), "zdrowie")
+        self.assertEqual(lematyzuj("zdrowego"), "zdrowy")
+        self.assertEqual(lematyzuj("zdrowiu"), "zdrowie")
+
+    def test_bateria_odmiany(self):
+        # formy odmienione -> oczekiwany lemat (leksykon paradygmatów)
+        oczek = {
+            "ksiazki": "ksiazka", "ksiazce": "ksiazka", "ksiazek": "ksiazka",
+            "kobietami": "kobieta", "dzieci": "dziecko", "dzieckiem": "dziecko",
+            "miast": "miasto", "szkoly": "szkola", "ucznia": "uczen",
+            "uczniow": "uczen", "piece": "piec", "noze": "noz", "okien": "okno",
+            "ludzie": "czlowiek", "czlowiekiem": "czlowiek", "nocy": "noc",
+            "matek": "matka", "braci": "brat", "godziny": "godzina",
+            "robie": "robic", "robisz": "robic", "robilismy": "robic",
+            "ide": "isc", "szedlem": "isc", "jem": "jesc", "jadlem": "jesc",
+            "pije": "pic", "pisze": "pisac", "piszesz": "pisac",
+            "czyta": "czytac", "czytacie": "czytac", "spie": "spac",
+            "spalem": "spac", "kupilem": "kupic", "dzwonie": "dzwonic",
+            "umiem": "umiec", "widze": "widziec", "widzialem": "widziec",
+            "biore": "brac", "moge": "moc", "chcesz": "chciec",
+            "wiem": "wiedziec", "jestem": "byc", "sa": "byc",
+            "mowie": "mowic", "pracuje": "pracowac", "uczy": "uczyc",
+            "ucze": "uczyc", "pomogl": "pomoc", "gotuje": "gotowac",
+            "szybkiego": "szybki", "szybkich": "szybki", "dobrego": "dobry",
+            "lepszy": "dobry", "najlepszy": "dobry", "nowych": "nowy",
+            "tego": "ten", "mojego": "moj", "ktorego": "ktory",
+            "kogo": "kto", "mnie": "ja", "niego": "on", "niej": "ona",
+            "dwoch": "dwa", "trzech": "trzy", "pieciu": "piec",
+            "stycznia": "styczen", "lutego": "luty", "lata": "rok",
+            "oczy": "oko", "rzeki": "rzeka", "najdluzsza": "dlugi",
+        }
+        for forma, lemat in oczek.items():
+            self.assertEqual(lematyzuj(forma), lemat, forma)
 
     def test_synonimy_jedna_rodzina(self):
         self.assertEqual(tokeny_lemat("hejka!"), tokeny_lemat("cześć"))
