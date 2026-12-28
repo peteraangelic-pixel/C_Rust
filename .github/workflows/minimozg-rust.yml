@@ -30,7 +30,7 @@ jobs:
           cargo test --release --manifest-path prosty-model-ai/rust/Cargo.toml > /tmp/cargo.log 2>&1
           kod=$?
           head -50 /tmp/cargo.log >> "$GITHUB_STEP_SUMMARY"
-          grep -E "^error" /tmp/cargo.log | head -20 | while IFS= read -r linia; do echo "::error title=Cargo::$linia"; done
+          grep -E "^error|panicked|assertion|FAILED|failures: /tmp/cargo.log | head -20 | while IFS= read -r linia; do echo "::error title=Cargo::$linia"; done
           echo "::error title=Diag::MARKER_AFTER_CARGO kod=$kod"
           exit $kod
       - name: Porownanie Bayes vs siec na danych intencji
