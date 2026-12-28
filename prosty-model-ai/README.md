@@ -56,6 +56,40 @@ nieznanych form wyrazów, ale na tak małym zbiorze nie pobija prostego Bayesa
 w ogólnieniu na nowe frazy (i jest przepewna poza danymi — dlatego czat ma
 „strażnika": pytania faktyczne omijają intencje i idą do wiedzy/internetu).
 
+## Leksykon odmiany, baza SQLite i nauka z internetu
+
+Po teście na żywym modelu: stara lematyzacja odcinała jedną końcówkę na ślepo
+(„ksiazka”→„ksiazk”, „robie”→„rob” — 15% poprawnych lematów na baterii 240
+form odmienionych). Teraz jest prawdziwy leksykon paradygmatów
+(`mini_mozg/leksykon.py`): 158 rzeczowników, 83 czasowniki i 79 przymiotników
+z pełną odmianą = **4383 formy** mapowane na lemat (zmiękczenia: ksiazce→ksiazka,
+epentezy: okien→okno, matek→matka; czas przeszły: robilem→robic). Na tej samej
+baterii: **ponad 95%** poprawnych lematów (reszta to homografy, np. „mysle”).
+
+Wiedza mieszka w **SQLite** (`mini_mozg/baza.py`, plik `dane/baza.db` — 291 KB;
+w repo trzymamy eksport `baza.db.gz` — 88 KB, odtwarza się sam przy starcie):
+- 93 wpisy faktów (177 wariantów pytań) z wyszukiwaniem FTS **po lematach** —
+  pytanie odmienione („która rzeka jest najdłuższą rzeką Polski?”) trafia;
+  w czacie widać to jako źródło „baza SQLite (lokalna)”,
+- słownik form (seed z leksykonu + formy nauczone z WWW),
+- zdania ze stron, których model się nauczył.
+
+Nauka z **dowolnych stron** (nie tylko Wikipedii), wyłącznie stdlib:
+- `naucz się ze strony https://…` — pobiera stronę, wycina tekst z HTML,
+  zapisuje zdania i wyłuskuje nowe formy słów do słownika,
+- `poszukaj: <pytanie>` — DuckDuckGo (fallback: Wikipedia), wynik zapamiętuje,
+- nieznane pytanie faktyczne: Wikipedia → web → zapis do bazy na następny raz.
+Offline wszystko degraduje się do uczciwego „nie wiem”.
+
+Skala uczciwie: modele 3–4 GB trenowano na bilionach tokenów z całego
+internetu — ręczny leksykon tego nie zastąpi, a takiego modelu nie da się
+ściągnąć do sandboxa (blokada hostów). Nasz model to silnik regułowy +
+słownik + nauka w czasie działania; na własnej maszynie można go łączyć
+z małym modelem GGUF (llama.cpp) jako osobnym „mózgiem” — to osobny krok.
+
+Budowa bazy od zera: `python3 buduj_baze.py`. Testy: **40/40**.
+Porównanie Bayes vs sieć po zmianie lematów: test 0,64 / 0,68 (było 0,64 / 0,64).
+
 ## Telefon (przeglądarka)
 
 **Opcja A — podgląd z tej rozmowy (szybko, tymczasowo):** otwórz na telefonie
