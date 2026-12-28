@@ -1,0 +1,35 @@
+name: minimozg-rust
+
+# Tylko crate prosty-model-ai/rust (MiniMozg: siec neuronowa od zera, rayon).
+# Sandbox dev nie ma toolchaina Rusta ani dostepu do crates.io (ADR-0004
+# siostrzanego projektu), wiec kompilacja i testy tego crate odbywaja sie tu.
+
+on:
+  push:
+    paths:
+      - "prosty-model-ai/rust/**"
+      - "prosty-model-ai/dane/intencje.json"
+      - ".github/workflows/minimozg-rust.yml"
+  pull_request:
+    paths:
+      - "prosty-model-ai/rust/**"
+      - "prosty-model-ai/dane/intencje.json"
+      - ".github/workflows/minimozg-rust.yml"
+
+jobs:
+  test-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Testy jednostkowe (lematyzacja, Bayes, siec)
+        run: cargo test --release --manifest-path prosty-model-ai/rust/Cargo.toml
+      - name: Porownanie Bayes vs siec na danych intencji
+        run: cargo run --release --manifest-path prosty-model-ai/rust/Cargo.toml -- porownaj prosty-model-ai/dane/intencje.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bench Pythona (SGD, ten sam rozmiar danych co Rust ponizej)
+        run: python3 prosty-model-ai/bench_python.py prosty-model-ai/dane/intencje.json --powtorzenia 20 --epoki 15 --infer 1000
+      - name: Bench treningu sieci (rayon)
+        run: cargo run --release --manifest-path prosty-model-ai/rust/Cargo.toml -- bench prosty-model-ai/dane/intencje.json 20 15

@@ -1,0 +1,24 @@
+{
+  "qa": [
+    {"pytania": ["jaka jest stolica polski", "stolica polski"], "odpowiedz": "Stolicą Polski jest Warszawa."},
+    {"pytania": ["jaka jest stolica francji", "stolica francji"], "odpowiedz": "Stolicą Francji jest Paryż."},
+    {"pytania": ["jaka jest stolica niemiec", "stolica niemiec"], "odpowiedz": "Stolicą Niemiec jest Berlin."},
+    {"pytania": ["jaka jest stolica japonii", "stolica japonii"], "odpowiedz": "Stolicą Japonii jest Tokio."},
+    {"pytania": ["jaka jest stolica stanów zjednoczonych", "stolica usa"], "odpowiedz": "Stolicą USA jest Waszyngton."},
+    {"pytania": ["jaka jest największa planeta układu słonecznego", "największa planeta"], "odpowiedz": "Największą planetą jest Jowisz."},
+    {"pytania": ["jaka planeta jest najbliżej słońca"], "odpowiedz": "Najbliżej Słońca krąży Merkury."},
+    {"pytania": ["jaki jest największy ocean"], "odpowiedz": "Największy ocean to Spokojny."},
+    {"pytania": ["kto napisał pana tadeusza"], "odpowiedz": "Pana Tadeusza napisał Adam Mickiewicz."},
+    {"pytania": ["kto napisał lalkę"], "odpowiedz": "Lalkę napisał Bolesław Prus."},
+    {"pytania": ["jaki jest symbol chemiczny wody", "symbol wody", "wzór wody"], "odpowiedz": "Wzór chemiczny wody to H2O."},
+    {"pytania": ["jaki jest symbol tlenu"], "odpowiedz": "Symbol chemiczny tlenu to O."},
+    {"pytania": ["ile dni ma tydzień", "ile dni w tygodniu"], "odpowiedz": "Tydzień ma 7 dni."},
+    {"pytania": ["ile minut ma godzina"], "odpowiedz": "Godzina ma 60 minut."},
+    {"pytania": ["ile godzin ma doba"], "odpowiedz": "Doba ma 24 godziny."},
+    {"pytania": ["jaka jest najwyższa góra polski"], "odpowiedz": "Najwyższa góra Polski to Rysy (2499 m n.p.m.)."},
+    {"pytania": ["kto namalował mona lisę", "kto namalował mona lisa"], "odpowiedz": "Mona Lisę namalował Leonardo da Vinci."},
+    {"pytania": ["jak nazywa się nasza galaktyka", "nasza galaktyka"], "odpowiedz": "Nasza galaktyka to Droga Mleczna."},
+    {"pytania": ["jakim językiem mówi się w brazylii"], "odpowiedz": "W Brazylii mówi się po portugalsku."},
+    {"pytania": ["ile nóg ma pająk"], "odpowiedz": "Pająk ma 8 nóg."}
+  ]
+}

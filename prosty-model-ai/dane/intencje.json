@@ -1,0 +1,13 @@
+{
+  "powitanie": ["cześć", "dzień dobry", "hej", "witaj", "siema", "dobry wieczór", "dzień dobry, jak się masz", "hejka", "witaj serdecznie", "cześć, miło cię widzieć", "witaj ponownie", "hej wszystkim", "dzień dobry wszystkim", "cześć wszystkim", "hejka wszystkim"],
+  "pozegnanie": ["żegnaj", "pa", "do widzenia", "na razie", "żegnaj, miłego dnia", "do zobaczenia", "pa pa", "trzymaj się", "żegnaj na razie", "do zobaczenia jutro", "pa, trzymaj się", "żegnam"],
+  "jak_sie_masz": ["jak się masz", "co słychać", "jak leci", "jak tam u ciebie", "jak się czujesz", "co tam", "jakie samopoczucie", "jak się dziś czujesz", "co tam słychać", "jakie u ciebie samopoczucie", "jak tam samopoczucie"],
+  "kim_jestes": ["kim jesteś", "jak masz na imię", "czym jesteś", "opowiedz o sobie", "kto cię stworzył", "jesteś człowiekiem", "kim właściwie jesteś", "jak się nazywasz", "jesteś robotem", "przedstaw się"],
+  "pomoc": ["co potrafisz", "w czym możesz pomóc", "jak działasz", "pomocy", "pokaż pomoc", "co umiesz", "jak mogę cię użyć", "do czego służysz", "jakie masz funkcje", "w czym możesz mi pomóc", "na co cię stać", "do czego jesteś"],
+  "podziekowanie": ["dzięki", "dziękuję", "super dzięki", "wielkie dzięki", "dziękuję bardzo", "ależ dziękuję", "dziękuję pięknie", "dzięki za pomoc", "jestem wdzięczny", "bardzo dziękuję"],
+  "zart": ["opowiedz żart", "rozbawi mnie", "powiedz suchar", "znasz jakiś żart", "żart na rozluźnienie", "zażartuj", "powiedz coś śmiesznego", "rozśmiesz mnie", "dawaj żart", "opowiedz dowcip", "jakiś dowcip na dobry humor"],
+  "potwierdzenie": ["tak", "ok", "jasne", "zgadzam się", "racja", "dokładnie", "no tak", "pewnie", "dobrze", "ok dobrze", "spoko", "jasne że tak"],
+  "przeprosiny": ["przepraszam", "wybacz", "przykro mi", "sorry", "nie chciałem", "wybacz mi", "bardzo przepraszam", "wybaczcie"],
+  "opinia": ["co o tym myślisz", "jakie jest twoje zdanie", "co sądzisz", "masz jakieś zdanie", "sądzisz że tak", "wyraź swoją opinię"],
+  "czas_data": ["która jest godzina", "jaki jest dziś dzień", "jaka jest data", "który dziś dzień tygodnia", "podaj godzinę", "powiedz datę", "jaki dziś jest dzień", "który jest dziś dzień"]
+}

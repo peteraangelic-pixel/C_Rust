@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniMózg — model od zera w przeglądarce</title>
+<link rel="stylesheet" href="/styl.css">
+</head>
+<body>
+<header>
+  <h1>🧠 MiniMózg</h1>
+  <p>Prosty model AI napisany od zera &middot; czat &middot; kalkulator &middot; logika &middot; pamięć &middot; internet &middot; sieć neuronowa</p>
+</header>
+
+<main>
+  <section class="karta czat-karta">
+    <div id="czat" aria-live="polite">
+      <div class="msg mozg">
+        <div class="dymek">Cześć! Jestem MiniMózg. Napisz coś — albo kliknij przykład poniżej. Gdy czegoś nie wiem, spróbuję dopytać Wikipedii, a możesz mnie też czegoś nauczyć.</div>
+        <div class="zrodlo">start</div>
+      </div>
+    </div>
+    <div class="przyklady" id="przyklady"></div>
+    <form id="formularz">
+      <input id="pole" type="text" placeholder="Napisz wiadomość… np. ile to 12*9?" autocomplete="off" autofocus>
+      <button type="submit" id="wyslij">Wyślij</button>
+    </form>
+  </section>
+
+  <aside class="karta panel">
+    <h2>Model</h2>
+    <dl>
+      <dt>Klasyfikator intencji</dt><dd id="stan-model">…</dd>
+      <dt>Internet (Wikipedia)</dt><dd id="stan-internet">…</dd>
+      <dt>Nauczone fakty</dt><dd id="stan-pamiec">…</dd>
+    </dl>
+    <h2>Bayes vs sieć neuronowa</h2>
+    <p class="maly">Ten sam zbiór, ten sam podział train/test. Sieć: embeddingi tokenów + char-trigramy + MLP, trenowana od zera w czystym Pythonie.</p>
+    <button id="porownaj-btn" type="button">Porównaj modele</button>
+    <div id="porownanie" class="maly">Jeszcze nie policzono.</div>
+    <h2>Jak go nauczyć?</h2>
+    <p class="maly"><code>naucz się: stolica Norwegii = Oslo</code><br>
+    <code>zapamiętaj: mruczek jest kot</code><br>
+    Pamięć jest trwała — przetrwa restart serwera.</p>
+  </aside>
+</main>
+
+<footer>MiniMózg 0.1 — eksperyment edukacyjny: Bayes + sieć neuronowa od zera + moduły symboliczne. Nie jest to duży model językowy.</footer>
+<script src="/aplikacja.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+# MiniMózg — prosty model AI od zera (eksperyment)
+
+Mały, samodzielny eksperyment: **model do prostych rozmów, napisany od zera**
+w czystym Pythonie (stdlib, zero bibliotek ML — zero `pip install`).
+Nie ma nic wspólnego z resztą repo; to osobny projekt w tym katalogu.
+
+## Co umie (i jak)
+
+```
+Ty ─────────────────────────────────────────────► MiniMózg
+  kolejność rozumowania:
+  1. nauczanie      "naucz się: stolica Norwegii = Oslo"
+  2. kalkulator      "policz 2+3*4"            (własny parser)
+  3. logika          sylogizm z przesłanek     (silnik relacji)
+  4. wiedza lokalna  baza_wiedzy.json + pamięć (JSON na dysku)
+  5. intencje        naiwny Bayes uczony od zera na dane/intencje.json
+  6. internet        Wikipedia — tylko gdy nie wie (opcjonalnie)
+  7. fallback        uczciwe „nie wiem" + jak go nauczyć
+```
+
+| Umiejętność | Przykład | Mechanizm |
+|---|---|---|
+| Prosta rozmowa | `cześć`, `kim jesteś?`, `opowiedz żart` | model Bayesa (`model.py`) |
+| Liczenie | `ile to 12*9?` · `15% z 200` · `pierwiastek z 144` | parser rekurencyjny (`kalkulator.py`) |
+| Logika | `wszyscy koty sa zwierzeta; mruczek jest kot; czy mruczek jest zwierzeta?` | przechodniość relacji (`logika.py`) |
+| Pamięć / nauka | `naucz się: … = …`, `zapamiętaj: reks jest pies` | `pamiec.json`, trwałe między uruchomieniami |
+| Internet | pytanie, którego nie zna | polska Wikipedia API, z degradacją do offline |
+
+## Wersja przeglądarkowa (najwygodniej)
+
+```bash
+cd prosty-model-ai
+python3 serwer.py            # http://localhost:8000 (tylko stdlib)
+```
+
+Czat z dymkami, chipami przykładów i panelem modelu. Każda odpowiedź ma
+etykietę źródła (kalkulator / logika / pamięć / intencja / internet).
+Przycisk **„Porównaj modele"** uczy Bayes i sieć na tym samym podziale
+train/test i pokazuje tabelę wyników.
+
+## Sieć neuronowa od zera (`mini_mozg/siec.py`)
+
+Embeddingi tokenów **+ char-trigramy** (jak fastText — dzięki nim nieznane
+`hejka`/`pomocy` łączy się z `hej`/`pomoc`) → warstwa ukryta ReLU → softmax,
+trening SGD z ręcznie liczonym backpropem, czysty Python (bez NumPy).
+
+Wynik porównania na zbiorze intencji (115 przykładów; train 90 / test 25 — po rozbudowie danych):
+
+| Model | train | test (held-out) |
+|---|---|---|
+| naiwny Bayes | 98,9% | 64,0% |
+| sieć neuronowa | 100% | 64,0% |
+
+Remis — i to jest uczciwy wniosek eksperymentu: sieć poprawia rozpoznawanie
+nieznanych form wyrazów, ale na tak małym zbiorze nie pobija prostego Bayesa
+w ogólnieniu na nowe frazy (i jest przepewna poza danymi — dlatego czat ma
+„strażnika": pytania faktyczne omijają intencje i idą do wiedzy/internetu).
+
+## Uruchomienie (terminal)
+
+```bash
+cd prosty-model-ai
+python -m mini_mozg                    # rozmowa (Ty: / MiniMózg:)
+python -m mini_mozg "ile to 12*9+1?"   # jedno pytanie
+MINI_MOZG_OFFLINE=1 python -m mini_mozg  # bez internetu
+python -m unittest discover -s testy -v  # testy
+```
+
+Przykładowe pytania do spróbowania:
+`jaka jest stolica Polski?` · `policz (2+3)^2` · `ile to 3,5*2?` ·
+`wszyscy ptaki sa zwierzeta; orzel jest ptak; czy orzel jest zwierzeta?` ·
+`naucz się: stolica Norwegii = Oslo` (potem zapytaj i uruchom ponownie)
+
+## Uczciwe ograniczenia (to jest eksperyment, nie LLM)
+
+* „Inteligencja" = Bayes na intencjach + reguły symboliczne. Nie rozumie
+  swobodnego polskiego: odmiana w logice wymaga form kanonicznych
+  (`mruczek jest kot`, nie `…jest kotem`), żeby relacje dało się łączyć.
+* Wiedza lokalna jest mała (8 faktów) — brakującą dobiera z Wikipedii
+  albo uczy się od użytkownika. Offline powie wprost, że nie wie.
+* Brak sieci w sandboxie bywa twardy (dozwolone tylko wybrane hosty);
+  model degraduje się do trybu offline zamiast się wywalić.
+* Generowanie swobodnych tekstów (jak LLM) świadomie pominięto — to byłby
+  trening sieci neuronowej na GPU, czyli osobny etap (Faza C w dokumencie
+  siostrzanego projektu). Tu liczy się działająca pętla: rozumie → liczy →
+  wnioskuje → pamięta → dopytuje internet.
+
+## Czym NIE jest trenowany (pytanie wprost)
+
+Niczym z internetu. Zbiór treningowy to wyłącznie ręcznie pisane dane
+w `dane/` (115 fraz intencji, baza wiedzy) + reguły w `mini_mozg/jezyk.py`.
+Żadnych słowników internetowych (SGJP/plWordNet), żadnej encyklopedii
+jako danych treningowych, żadnego korpusu. Wikipedia jest używana tylko
+w runtime, gdy model nie zna odpowiedzi — to nie jest uczenie. Gdybyśmy
+chcieli większy zbiór, sensowną drogą jest lokalny dump polskiej
+Wikipedii / słownik SJP z jawną licencją — świadomie, z podaniem źródła,
+a nie „z internetu cokolwiek".
+
+## Warstwa językowa + Rust
+
+Rozbudowa językowa (`mini_mozg/jezyk.py`): lematyzacja regułowa
+(końcówki fleksyjne + wyjątki nieregularne), synonimy sprowadzane do
+wspólnego lematu (hejka/siema/cześć -> hej), 115 fraz intencji (11 klas),
+intencje potwierdzenie/przeprosiny/opinia, pytanie o datę i godzinę
+odpowiada zegar, logika łączy formy odmienione (`kotem`/`koty`/`zwierzęciem`).
+Aktualne porównanie: Bayes test 64,0%, sieć test 64,0% (remis utrzymany
+na większym zbiorze).
+
+Crate Rust `rust/` przepisuje gorącą ścieżkę (Bayes + sieć, trening
+mini-batch liczony równolegle przez rayon, deterministyczny reduce):
+
+```bash
+cargo run --release --manifest-path rust/Cargo.toml -- porownaj dane/intencje.json
+cargo run --release --manifest-path rust/Cargo.toml -- bench dane/intencje.json 20 30
+cargo test  --release --manifest-path rust/Cargo.toml
+```
+
+Uwaga środowiskowa: sandbox tego eksperymentu nie ma toolchaina Rusta
+ani dostępu do crates.io, więc crate jest weryfikowany przez GitHub
+Actions (workflow `minimozg-rust`), nie lokalnie. Na 115 przykładach
+narzut rayon może przewyższać zysk — `bench` z replikacją pokazuje
+skalowanie. Python zostaje jako glue (czat, kalkulator, logika, serwer),
+którego przepisywanie na Rusta nie przyspiesza niczego użytkownik czuł.
+
+## Kolejne kroki eksperymentu
+
+1. Rozbudować `intencje.json` i bazę wiedzy; pamięć już działa jako „uczenie w locie".
+2. Forma kanoniczna → prosty lematyzator regułowy (końcówki rzeczowników).
+3. ~~Mała sieć neuronowa od zera~~ — DONE: embeddingi+MLP w `siec.py`, porównanie wyżej (remis z Bayesem na małym zbiorze) oraz tryb WWW w `serwer.py` + `web/`.
+4. Szerszy internet: wiele źródeł + cytowanie + zaufanie do źródła.
