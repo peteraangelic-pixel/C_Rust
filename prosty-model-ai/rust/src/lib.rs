@@ -354,9 +354,20 @@ impl Siec {
 
         let rozmiar_chunka = ((przyklady.len() + 7) / 8).max(1);
         let mut strata = f64::INFINITY;
+        let mut kolejnosc: Vec<usize> = (0..przyklady.len()).collect();
         for _epoka in 0..epoki {
+            // tasowanie Fisher-Yates (jak shuffle w Pythonie): chunki nie moga
+            // byc jednoklasowe, bo dane wejsciowe sa pogrupowane klasami
+            for i in (1..kolejnosc.len()).rev() {
+                let j = (rng.f64() * (i + 1) as f64) as usize;
+                kolejnosc.swap(i, j.min(i));
+            }
             strata = 0.0;
-            for chunk in przyklady.chunks(rozmiar_chunka) {
+            for chunk_idx in kolejnosc.chunks(rozmiar_chunka) {
+                let chunk: Vec<&(String, String)> = chunk_idx
+                    .iter()
+                    .map(|&i| &przyklady[i])
+                    .collect();
                 let grady: Vec<Grad> = chunk
                     .par_iter()
                     .map(|(tekst, etykieta)| {

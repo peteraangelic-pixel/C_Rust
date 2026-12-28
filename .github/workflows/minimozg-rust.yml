@@ -23,7 +23,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Testy jednostkowe (lematyzacja, Bayes, siec)
-        run: cargo test --release --manifest-path prosty-model-ai/rust/Cargo.toml
+        run: |
+          set +e
+          cargo test --release --manifest-path prosty-model-ai/rust/Cargo.toml 2>&1 | tee /tmp/cargo-test.log
+          kod=${PIPESTATUS[0]}
+          grep -E "^error(\[|:)|panicked|assertion|FAILED|failures:" /tmp/cargo-test.log | head -30 | while IFS= read -r linia; do echo "::error::$linia"; done
+          exit $kod
       - name: Porownanie Bayes vs siec na danych intencji
         run: cargo run --release --manifest-path prosty-model-ai/rust/Cargo.toml -- porownaj prosty-model-ai/dane/intencje.json
       - uses: actions/setup-python@v5
