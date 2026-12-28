@@ -9,6 +9,10 @@ license = "Apache-2.0"
 rayon = "1.10"
 serde_json = "1.0"
 
+# ten crate NIE nalezy do workspace repo-root (osobny mini-projekt):
+# pusta tabela workspace mowi Cargo, ze to jest wlasny korzen workspace.
+[workspace]
+
 [profile.release]
 lto = true
 codegen-units = 1

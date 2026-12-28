@@ -21,25 +21,23 @@ on:
 jobs:
   test-rust:
     runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Testy jednostkowe (lematyzacja, Bayes, siec)
-        run: |
-          set +e
-          cargo test --release --manifest-path prosty-model-ai/rust/Cargo.toml > /tmp/cargo.log 2>&1
-          kod=$?
-          head -50 /tmp/cargo.log >> "$GITHUB_STEP_SUMMARY"
-          tail -15 /tmp/cargo.log | sed 's/%/%25/g; s/\r//g' | cut -c1-220 | while IFS= read -r linia; do echo "::error title=Tail::$linia"; done
-          echo "::error title=Diag::LINES=$(wc -l < /tmp/cargo.log) FIRST=$(head -1 /tmp/cargo.log | cut -c1-160)"
-          echo "::error title=Diag::MARKER_AFTER_CARGO kod=$kod"
-          exit $kod
+        run: cargo test --release --manifest-path prosty-model-ai/rust/Cargo.toml
       - name: Porownanie Bayes vs siec na danych intencji
         run: cargo run --release --manifest-path prosty-model-ai/rust/Cargo.toml -- porownaj prosty-model-ai/dane/intencje.json
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Bench Pythona (SGD, ten sam rozmiar danych co Rust ponizej)
-        run: python3 prosty-model-ai/bench_python.py prosty-model-ai/dane/intencje.json --powtorzenia 20 --epoki 15 --infer 1000
+        run: |
+          python3 prosty-model-ai/bench_python.py prosty-model-ai/dane/intencje.json --powtorzenia 20 --epoki 15 --infer 1000 | tee /tmp/bench-py.log
+          grep "^#" /tmp/bench-py.log | while IFS= read -r l; do echo "::notice title=BenchPython::$l"; done
       - name: Bench treningu sieci (rayon)
-        run: cargo run --release --manifest-path prosty-model-ai/rust/Cargo.toml -- bench prosty-model-ai/dane/intencje.json 20 15
+        run: |
+          cargo run --release --manifest-path prosty-model-ai/rust/Cargo.toml -- bench prosty-model-ai/dane/intencje.json 20 15 | tee /tmp/bench-rust.log
+          grep "^#" /tmp/bench-rust.log | while IFS= read -r l; do echo "::notice title=BenchRust::$l"; done
