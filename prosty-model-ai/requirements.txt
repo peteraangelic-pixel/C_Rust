@@ -1,0 +1,2 @@
+# MiniMozg nie ma zaleznosci (czysty stdlib). Plik istnieje tylko po to,
+# zeby narzedzia hostingowe (Render itp.) mialy co instalowac.

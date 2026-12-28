@@ -81,6 +81,16 @@ komputerze i telefonie, logujesz się tym samym kontem i otwierasz
 `http://<nazwa-komputera>:8000` w sieci Tailscale. Alternatywa: tunel HTTPS
 (cloudflared/ngrok).
 
+**Opcja C — demo w GitHub Actions (ok. 2 h):** workflow `minimozg-live`
+(Actions → Run workflow albo push tego pliku) stawia serwer w jobie i tunel
+Cloudflare; adres strony pojawia się jako adnotacja `MiniMozgNaZywo` w jobie.
+To nie jest hosting docelowy (job ma limit, runner znika razem z pamięcią modelu).
+
+**Opcja D — darmowy hosting stały (Render free):** w korzeniu repo jest
+`render.yaml`. Zaloguj się na render.com kontem GitHub → New + → Blueprint →
+to repo, gałąź `arena/d3196bce-c-rust` → Apply. Dostaniesz adres
+`https://minimozg.onrender.com` (plan free usypia serwis po bezczynności).
+
 Zatrzymanie: `Ctrl+C` w oknie serwera. Nauczone fakty (`dane/pamiec.json`)
 zostają po restarcie — przenieś ten plik razem z folderem, jeśli zmieniasz maszynę.
 

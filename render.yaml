@@ -1,0 +1,17 @@
+# Blueprint Render (plan free): stala, darmowa strona MiniMozgu.
+# Uzycie: zaloguj sie na render.com kontem GitHub -> New + -> Blueprint ->
+# wybierz to repo i galaz arena/d3196bce-c-rust -> Apply.
+# Serwis zasypia po okresie bezczynnosci (pierwszy strzal po przerwie trwa dluzej).
+services:
+  - type: web
+    name: minimozg
+    runtime: python
+    branch: arena/d3196bce-c-rust
+    rootDir: prosty-model-ai
+    buildCommand: pip install -r requirements.txt
+    startCommand: python serwer.py
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0

@@ -1,0 +1,76 @@
+name: minimozg-live
+
+# Serwer MiniMozgu DZIALAJACY W JOBIE Actions + tunel Cloudflare (quick tunnel).
+# To NIE jest hosting docelowy: job trwa maks. kilka godzin (domyslnie 2 h),
+# runner jest ulotny, a adres tunelu zmienia sie przy kazdym uruchomieniu.
+# Cel: szybkie, publiczne demo na czas rozmowy. Stale i za darmo:
+# render.yaml w korzeniu repo (plan free, usypia po bezczynnosci).
+#
+# Start: Actions -> minimozg-live -> Run workflow (albo push tego pliku).
+# Adres strony pojawia sie jako adnotacja "MiniMozgNaZywo" w jobie.
+# Koniec: Cancel workflow w UI (albo poczekaj na timeout wlasny skryptu).
+
+on:
+  workflow_dispatch:
+    inputs:
+      godziny:
+        description: "Ile godzin trzymac serwer (max 6)"
+        type: choice
+        options: ["1", "2", "4", "6"]
+        default: "2"
+  push:
+    paths:
+      - ".github/workflows/minimozg-live.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minimozg-live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      CARGO_TERM_COLOR: never
+      GODZINY: ${{ inputs.godziny }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start serwera + tunelu i utrzymanie (heartbeat)
+        run: |
+          cd prosty-model-ai
+          nohup python3 serwer.py --host 0.0.0.0 --port 8000 > /tmp/serwer.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/stan >/dev/null && break; sleep 2; done
+          curl -sL --fail -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /tmp/cloudflared
+          nohup /tmp/cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate > /tmp/tunel.log 2>&1 &
+          URL=""
+          for i in $(seq 1 90); do
+            URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.trycloudflare\.com' /tmp/tunel.log | head -1 || true)
+            [ -n "$URL" ] && break
+            sleep 2
+          done
+          if [ -z "$URL" ]; then
+            echo "::error title=Tunel::Nie udalo sie uzyskac adresu tunelu"
+            tail -30 /tmp/tunel.log
+            exit 1
+          fi
+          echo "::notice title=MiniMozgNaZywo::$URL"
+          echo "MiniMozg zyje pod adresem: $URL"
+          echo "Job konczy sie po uplynięciu czasu albo po anulowaniu w UI. Pamiec nauczonych faktow znika wraz z runnerem."
+          budzet=$(( ${GODZINY:-2} * 3600 ))
+          uplynelo=0
+          while [ $uplynelo -lt $budzet ]; do
+            sleep 60
+            uplynelo=$((uplynelo + 60))
+            if ! curl -sf http://127.0.0.1:8000/api/stan >/dev/null; then
+              echo "restart serwera (padl)..."
+              nohup python3 serwer.py --host 0.0.0.0 --port 8000 >> /tmp/serwer.log 2>&1 &
+            fi
+          done
+          echo "Koniec czasu demonstracji."
