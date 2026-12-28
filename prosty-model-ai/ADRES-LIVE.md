@@ -1,5 +1,5 @@
 # MiniMozg na zywo
 
-https://kirk-kick-net-assumptions.trycloudflare.com
+https://stand-cup-introduces-fires.trycloudflare.com
 
-Wystawione 2026-12-28_08:08:41 UTC. Job Actions konczy sie po uplywie czasu albo anulowaniu w UI.
+Wystawione 2026-12-28_19:54:07 UTC. Job Actions konczy sie po uplywie czasu albo anulowaniu w UI.
