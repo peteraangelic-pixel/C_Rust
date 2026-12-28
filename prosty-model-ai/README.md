@@ -56,6 +56,34 @@ nieznanych form wyrazów, ale na tak małym zbiorze nie pobija prostego Bayesa
 w ogólnieniu na nowe frazy (i jest przepewna poza danymi — dlatego czat ma
 „strażnika": pytania faktyczne omijają intencje i idą do wiedzy/internetu).
 
+## Telefon (przeglądarka)
+
+**Opcja A — podgląd z tej rozmowy (szybko, tymczasowo):** otwórz na telefonie
+link podglądu na żywo z tej sesji Arena (port 8000, adres w formacie
+`https://8000-....e2b.app`). Działa tylko, dopóki żyje sandbox sesji.
+
+**Opcja B — własny serwer w domu (polecane, stałe):**
+
+1. Zainstaluj Pythona 3.10+ (python.org). Nic więcej nie trzeba — zero zależności.
+2. Pobierz projekt: `git clone -b arena/d3196bce-c-rust https://github.com/peteraangelic-pixel/C_Rust.git`
+   (albo ZIP gałęzi z GitHuba), potem `cd C_Rust/prosty-model-ai`.
+3. Uruchom: `python serwer.py` (Windows: `py serwer.py`). Zostaw to okno otwarte.
+4. Komputer i telefon muszą być w **tym samym Wi-Fi**. Sprawdź IP komputera:
+   Windows `ipconfig` (wiersz IPv4), macOS `ipconfig getifaddr en0`, Linux `hostname -I`.
+5. Na telefonie otwórz: `http://<IP-komputera>:8000`, np. `http://192.168.0.15:8000`.
+   Jeśli wyskoczy pytanie zapory Windows — pozwól Pythonowi na sieć prywatną.
+6. Skrót jak aplikacja: Chrome (Android) ⋮ → „Dodaj do ekranu głównego";
+   Safari (iPhone) Udostępnij → „Do ekranu początkowego".
+
+**Poza domem:** nie przekierowuj portu 8000 na routerze do internetu (brak
+logowania i HTTPS). Najprościej bezpiecznie: **Tailscale** — instalujesz na
+komputerze i telefonie, logujesz się tym samym kontem i otwierasz
+`http://<nazwa-komputera>:8000` w sieci Tailscale. Alternatywa: tunel HTTPS
+(cloudflared/ngrok).
+
+Zatrzymanie: `Ctrl+C` w oknie serwera. Nauczone fakty (`dane/pamiec.json`)
+zostają po restarcie — przenieś ten plik razem z folderem, jeśli zmieniasz maszynę.
+
 ## Uruchomienie (terminal)
 
 ```bash
