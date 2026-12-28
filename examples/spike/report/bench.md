@@ -2,9 +2,9 @@
 
 | fn | python (validators) | ref (spec, python) | rust (ctypes) | py/ref | py/rust |
 |---|---|---|---|---|---|
-| slug | 4165 | 1005 | 565 | 4.15x | 7.37x |
-| uuid | 4099 | 826 | 890 | 4.96x | 4.61x |
-| ipv4 | 9996 | 1262 | 1057 | 7.92x | 9.46x |
+| slug | 5793 | 1146 | 784 | 5.05x | 7.39x |
+| uuid | 5935 | 1110 | 1129 | 5.35x | 5.26x |
+| ipv4 | 16065 | 1665 | 1360 | 9.65x | 11.82x |
 
 Uwaga: 'ref' to PYTHONOWA specyfikacja rdzenia (logika bez re/ipaddress/uuid),
 'rust' = te same funkcje przez ctypes (FII overhead ~0.3–1 µs/wywołanie —
@@ -14,6 +14,6 @@ to właśnie ryzyko R2 z PLAN.md; docelowo PyO3 + tłumaczenie całych klastrów
 
 | wariant | ns/op | vs python |
 |---|---|---|
-| python (lancuch) | 214 | 1.00x |
-| rust LISCIE (2xFFI) | 1565 | 0.14x |
-| rust KLASTER (1xFFI) | 615 | 0.35x |
+| python (lancuch) | 276 | 1.00x |
+| rust LISCIE (2xFFI) | 2112 | 0.13x |
+| rust KLASTER (1xFFI) | 848 | 0.33x |
