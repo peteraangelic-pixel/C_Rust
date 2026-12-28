@@ -1,19 +1,21 @@
 name: minimozg-rust
 
 # Tylko crate prosty-model-ai/rust (MiniMozg: siec neuronowa od zera, rayon).
-# Sandbox dev nie ma toolchaina Rusta ani dostepu do crates.io (ADR-0004
-# siostrzanego projektu), wiec kompilacja i testy tego crate odbywaja sie tu.
+# Sandbox dev nie ma toolchaina Rusta ani dostepu do crates.io, wiec
+# kompilacja, testy i benchmarki tego crate odbywaja sie tutaj.
 
 on:
   push:
     paths:
       - "prosty-model-ai/rust/**"
       - "prosty-model-ai/dane/intencje.json"
+      - "prosty-model-ai/bench_python.py"
       - ".github/workflows/minimozg-rust.yml"
   pull_request:
     paths:
       - "prosty-model-ai/rust/**"
       - "prosty-model-ai/dane/intencje.json"
+      - "prosty-model-ai/bench_python.py"
       - ".github/workflows/minimozg-rust.yml"
 
 jobs:
@@ -22,36 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Test lib lematyzacja
-        id: t1
-        continue-on-error: true
-        run: cargo test --release --lib lematy_dzialaja --manifest-path prosty-model-ai/rust/Cargo.toml
-      - name: Test lib Bayes
-        id: t2
-        continue-on-error: true
-        run: cargo test --release --lib bayes_uczy --manifest-path prosty-model-ai/rust/Cargo.toml
-      - name: Test lib siec neuronowa
-        id: t3
-        continue-on-error: true
-        run: cargo test --release --lib siec_uczy --manifest-path prosty-model-ai/rust/Cargo.toml
-      - name: Budowa binarki CLI
-        id: build
-        continue-on-error: true
-        run: cargo build --release --manifest-path prosty-model-ai/rust/Cargo.toml
-      - name: Podsumowanie diagnostyki (fail jesli ktorykolwiek krok wyzej padl)
-        if: always()
-        run: |
-          echo "lematy=${{ steps.t1.outcome }} bayes=${{ steps.t2.outcome }} siec=${{ steps.t3.outcome }} build=${{ steps.build.outcome }}"
-          test "${{ steps.t1.outcome }}" = "success" && test "${{ steps.t2.outcome }}" = "success" && test "${{ steps.t3.outcome }}" = "success" && test "${{ steps.build.outcome }}" = "success"
-      - name: Zapisz logi cargo (artefakt diagnostyczny)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cargo-logi
-          path: |
-            /tmp/cargo-test.log
-            /tmp/cargo-build.log
-          if-no-files-found: ignore
+      - name: Testy jednostkowe (lematyzacja, Bayes, siec)
+        run: cargo test --release --manifest-path prosty-model-ai/rust/Cargo.toml
       - name: Porownanie Bayes vs siec na danych intencji
         run: cargo run --release --manifest-path prosty-model-ai/rust/Cargo.toml -- porownaj prosty-model-ai/dane/intencje.json
       - uses: actions/setup-python@v5
