@@ -41,14 +41,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Start serwera + tunelu i utrzymanie (heartbeat)
+      - name: Start serwera i tunelu (krotki krok - adres od razu)
         run: |
           cd prosty-model-ai
-          nohup python3 serwer.py --host 0.0.0.0 --port 8000 > /tmp/serwer.log 2>&1 &
+          setsid nohup python3 serwer.py --host 0.0.0.0 --port 8000 > /tmp/serwer.log 2>&1 < /dev/null &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/stan >/dev/null && break; sleep 2; done
           curl -sL --fail -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x /tmp/cloudflared
-          nohup /tmp/cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate > /tmp/tunel.log 2>&1 &
+          setsid nohup /tmp/cloudflared tunnel --url http://127.0.0.1:8000 > /tmp/tunel.log 2>&1 < /dev/null &
           URL=""
           for i in $(seq 1 90); do
             URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.trycloudflare\.com' /tmp/tunel.log | head -1 || true)
@@ -60,9 +60,13 @@ jobs:
             tail -30 /tmp/tunel.log
             exit 1
           fi
+          echo "$URL" > /tmp/tunel-url.txt
+          echo "MiniMozg zyje pod adresem: $URL" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=MiniMozgNaZywo::$URL"
           echo "MiniMozg zyje pod adresem: $URL"
-          echo "Job konczy sie po uplynięciu czasu albo po anulowaniu w UI. Pamiec nauczonych faktow znika wraz z runnerem."
+      - name: Heartbeat (dlugi krok - serwer zyje w tle)
+        run: |
+          echo "Start: $(cat /tmp/tunel-url.txt)"
           budzet=$(( ${GODZINY:-2} * 3600 ))
           uplynelo=0
           while [ $uplynelo -lt $budzet ]; do
@@ -70,7 +74,7 @@ jobs:
             uplynelo=$((uplynelo + 60))
             if ! curl -sf http://127.0.0.1:8000/api/stan >/dev/null; then
               echo "restart serwera (padl)..."
-              nohup python3 serwer.py --host 0.0.0.0 --port 8000 >> /tmp/serwer.log 2>&1 &
+              cd prosty-model-ai && setsid nohup python3 serwer.py --host 0.0.0.0 --port 8000 >> /tmp/serwer.log 2>&1 < /dev/null &
             fi
           done
           echo "Koniec czasu demonstracji."
