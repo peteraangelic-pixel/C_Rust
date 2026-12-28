@@ -59,21 +59,6 @@ fn main() {
                 rayon::current_num_threads(),
                 strata
             );
-            // inference: 1000 predykcji na tekstach z danych (cyklicznie)
-            let t2 = Instant::now();
-            let mut trafne = 0usize;
-            for (tekst, etykieta) in duze.iter().cycle().take(1000) {
-                if siec.przewiduj(tekst).0.as_deref() == Some(etykieta.as_str()) {
-                    trafne += 1;
-                }
-            }
-            let czas_inf = t2.elapsed();
-            println!(
-                "# inference: 1000 predykcji w {:?} -> {:.0}/s (trafnych {}/1000)",
-                czas_inf,
-                1000.0 / czas_inf.as_secs_f64(),
-                trafne
-            );
             println!(
                 "Bayes  train={:.3} test={:.3}",
                 dokladnosc(|t| bayes.przewiduj(t).0, &train),
@@ -119,6 +104,21 @@ fn main() {
                 rayon::current_num_threads(),
                 duze.len() as f64 * epoki as f64 / czas.as_secs_f64(),
                 strata
+            );
+            // inference: 1000 predykcji na tekstach z danych (cyklicznie)
+            let t2 = Instant::now();
+            let mut trafne = 0usize;
+            for (tekst, etykieta) in duze.iter().cycle().take(1000) {
+                if siec.przewiduj(tekst).0.as_deref() == Some(etykieta.as_str()) {
+                    trafne += 1;
+                }
+            }
+            let czas_inf = t2.elapsed();
+            println!(
+                "# inference: 1000 predykcji w {:?} -> {:.0}/s (trafnych {}/1000)",
+                czas_inf,
+                1000.0 / czas_inf.as_secs_f64(),
+                trafne
             );
         }
         _ => {
