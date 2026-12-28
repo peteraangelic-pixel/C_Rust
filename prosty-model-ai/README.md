@@ -115,12 +115,27 @@ cargo run --release --manifest-path rust/Cargo.toml -- bench dane/intencje.json 
 cargo test  --release --manifest-path rust/Cargo.toml
 ```
 
-Uwaga środowiskowa: sandbox tego eksperymentu nie ma toolchaina Rusta
-ani dostępu do crates.io, więc crate jest weryfikowany przez GitHub
-Actions (workflow `minimozg-rust`), nie lokalnie. Na 115 przykładach
-narzut rayon może przewyższać zysk — `bench` z replikacją pokazuje
-skalowanie. Python zostaje jako glue (czat, kalkulator, logika, serwer),
-którego przepisywanie na Rusta nie przyspiesza niczego użytkownik czuł.
+Weryfikacja: GitHub Actions (workflow `minimozg-rust`) — sandbox dev nie
+ma toolchaina Rusta ani dostępu do crates.io. Pierwszy zielony run:
+https://github.com/peteraangelic-pixel/C_Rust/actions/runs/52224068696
+(testy jednostkowe + porównanie + oba benchy). Python zostaje jako glue
+(czat, kalkulator, logika, serwer), którego przepisywanie na Rusta nie
+przyspiesza niczego, co czuje użytkownik.
+
+### Benchmark Python vs Rust (ten sam runner CI, 2300 przykładów × 15 epok)
+
+| | Python (SGD, 1 wątek) | Rust (rayon, 4 wątki) |
+|---|---|---|
+| trening sieci | 5,85 s → 5 894 przykładów/s | 0,131 s → 263 870 przykładów/s |
+| strata końcowa | 0,0001 | 0,2688 |
+| inference | 16 418 predykcji/s | 445 561 predykcji/s |
+
+Czyli ~45× szybszy trening i ~27× szybszy inference w przepustowości.
+Zastrzeżenia uczciwe: to nie jest „ten sam algorytm" — Python robi SGD
+po jednym przykładzie, Rust mini-batch z gradientami liczonym równolegle
+i efektywnie mniejszą aktualizacją, więc po tylu samych epokach ma wyższą
+stratę (w kroku `porownaj` Rust trenuje 160 epok). Na małym zbiorze
+narzut rayon może zjadać zysk; liczby rosną z rozmiarem danych.
 
 ## Kolejne kroki eksperymentu
 
