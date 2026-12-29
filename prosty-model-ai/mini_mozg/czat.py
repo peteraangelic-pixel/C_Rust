@@ -22,6 +22,7 @@ from . import kalkulator, logika
 from . import internet as modul_internetu
 from . import samodoskonalenie
 from .baza import BazaDanych
+from .jezyk import tokeny
 from .model import NaiwnyBayes, normalizuj
 from .siec import SiecIntencji
 from .wiedza import Pamiec, pobierz_z_wikipedii, temat_z_pytania
@@ -331,8 +332,10 @@ class MiniMozg:
         # a Bayes ma tu konserwatywne pewności. Wyjątki konwersacyjne (co
         # potrafisz, kim jesteś, jak się masz) przechodzą, gdy Bayes jest pewny.
         intencja_b, pewnosc_b = self.model.przewiduj(tekst)
-        pierwsze = tekst.strip().lower().split()
-        faktyczne = bool(pierwsze and pierwsze[0].strip("?") in _PYTANIE_FAKTYCZNE)
+        # tokeny() = normalizacja bez ogonków: 'Jaką' -> 'jaka' (inaczej strażnik
+        # nie rozpoznaje pytań faktycznych od słów z ogonkiem i oddaje je intencji)
+        pierwsze = tokeny(tekst)
+        faktyczne = any(t in _PYTANIE_FAKTYCZNE for t in pierwsze[:2])
         # wyjątek tylko dla jawnych starterów konwersacyjnych — sama etykieta
         # Bayesa nie wystarcza ('jaka jest stolica...' wygląda jak 'jaka jest data')
         norm = normalizuj(tekst)
@@ -353,8 +356,7 @@ class MiniMozg:
                 warianty = _ODPOWIEDZI[intencja]
                 return warianty[self._licznik % len(warianty)]
         # 6) pytanie faktyczne -> internet, jeśli dostępny
-        toks = tekst.strip().lower().split()
-        if toks and toks[0].strip("?") in _PYTANIE_FAKTYCZNE:
+        if faktyczne:
             if self.dostep_do_internetu:
                 wynik = self.szukaj(temat or tekst)
                 if wynik:

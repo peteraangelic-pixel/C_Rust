@@ -143,7 +143,7 @@ nauczycielka lekarka policjantka praca droga siostra ulica godzina minuta sekund
 data kolacja zupa salatka herbata kawa mama ciocia pogoda pora sroda sobota niedziela rzeka gora planeta gwiazda
 jabko2""".split()
 
-_RZECZ_ZM = """noc mysl pomoc milosc pamiec jesien piesn""".split()
+_RZECZ_ZM = """noc mysl pomoc milosc pamiec jesien piesn dlugosc szerokosc wysokosc""".split()
 
 _RZECZ_NO = """miasto okno biurko krzeslo auto radio kino jezioro niebo oko ucho
 jablko miasteczko""".split()

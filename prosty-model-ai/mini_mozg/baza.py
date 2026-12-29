@@ -38,8 +38,18 @@ _STOP = {
 }
 
 
+# rozszerzenia tylko do wyszukiwania (nie zmieniają lematyzacji):
+# 'długość rzeki' ma trafiać w fakt o 'najdłuższej rzece' i odwrotnie
+_ROZSZERZENIA = {"dlugosc": ["dlugi"], "szerokosc": ["szeroki"],
+                "wysokosc": ["wysoki"]}
+
+
 def _terminy(tekst: str):
-    return [t for t in tokeny_lemat(tekst) if len(t) >= 3 and t not in _STOP]
+    terminy = [t for t in tokeny_lemat(tekst) if len(t) >= 3 and t not in _STOP]
+    for zrodlo, zamienniki in _ROZSZERZENIA.items():
+        if zrodlo in terminy:
+            terminy += [z for z in zamienniki if z not in terminy]
+    return terminy
 
 
 def _zapytanie_fts(tekst: str) -> str:

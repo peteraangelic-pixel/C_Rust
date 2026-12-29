@@ -83,6 +83,15 @@ class TestRozmowaIModel(unittest.TestCase):
     def test_baza_wiedzy(self):
         self.assertIn("Warszawa", self.m.odpowiedz("jaka jest stolica Polski?"))
 
+    def test_pytanie_faktyczne_z_ogonkiem(self):
+        # regresja: 'Jaką...' (z ogonkiem) nie może wpaść w intencję 'jak się masz'
+        r = self.m.odpowiedz("Jaką długość ma Manhattan?")
+        self.assertIn("21,6", r)
+        self.assertNotIn("A Ty jak się masz", r)
+        r2 = self.m.odpowiedz("Jaką długość ma rzeka Wisła?")
+        self.assertIn("Wisła", r2)
+        self.assertNotIn("A Ty jak się masz", r2)
+
     def test_nie_wiem_offline_podpowiada_nauczenie(self):
         r = self.m.odpowiedz("jaka jest stolica Islandii?")
         self.assertIn("jeszcze nie wiem", r)
