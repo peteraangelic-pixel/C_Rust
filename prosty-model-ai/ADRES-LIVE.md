@@ -1,5 +1,5 @@
 # MiniMozg na zywo
 
-https://posing-opinion-agriculture-vector.z1.trycloudflare.com
+https://chocolate-fitness-ext-seed.trycloudflare.com
 
-Wystawione 2026-12-29_04:30:01 UTC. Job Actions konczy sie po uplywie czasu albo anulowaniu w UI.
+Wystawione 2026-12-29_04:38:12 UTC. Job Actions konczy sie po uplywie czasu albo anulowaniu w UI.
