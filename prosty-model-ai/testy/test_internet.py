@@ -1,6 +1,7 @@
 """Testy modułu internet.py na fejkowych odpowiedziach (bez sieci)."""
 
 import io
+import json
 import sys
 import unittest
 import urllib.error
@@ -9,7 +10,10 @@ from pathlib import Path  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from mini_mozg.internet import pobierz_strone, szukaj_w_interniecie  # noqa: E402
+from mini_mozg.internet import (  # noqa: E402
+    odpowiedz_z_internetu, pobierz_strone, pobierz_strony,
+    szukaj_w_interniecie, wyczysc_cache,
+)
 
 
 class FakeOdp(io.BytesIO):
@@ -26,6 +30,13 @@ HTML_STRONY = """<html><head><title>Strona o Wiśle</title>
 <article><h1>Wisła</h1>
 <p>Wisła jest najdłuższą rzeką Polski i ma długość ponad tysiąca kilometrów.</p>
 <p>Płynie ona przez Kraków, Warszawę oraz Toruń, aż uchodzi do Bałtyku.</p>
+</article></body></html>""".encode("utf-8")
+
+HTML_MANHATTAN = """<html><head><title>Manhattan</title></head><body>
+<article><h1>Manhattan</h1>
+<p>Manhattan jest jedną z dzielnic Nowego Jorku.</p>
+<p>Manhattan ma około 21,6 km długości i około 3,7 km szerokości.</p>
+<p>Powierzchnia Manhattanu wynosi około 59 km kwadratowych.</p>
 </article></body></html>""".encode("utf-8")
 
 HTML_DDG = """<html><body>
@@ -54,6 +65,35 @@ def opener_offline(req, timeout=None):
     raise urllib.error.URLError("brak sieci")
 
 
+def opener_wiele_zrodel(req, timeout=None):
+    """Router fejkowych odpowiedzi: DDG + Wikipedia API + Wiktionary + strona."""
+    url = req.full_url if hasattr(req, "full_url") else str(req)
+    if "duckduckgo" in url:
+        return FakeOdp(HTML_DDG)
+    if "pl.wikipedia.org/w/api.php" in url and "extracts" in url:
+        payload = {"query": {"pages": [{
+            "index": 1, "title": "Manhattan",
+            "fullurl": "https://pl.wikipedia.org/wiki/Manhattan",
+            "extract": ("Manhattan jest jedną z dzielnic Nowego Jorku. "
+                        "Manhattan ma około 21,6 km długości."),
+        }]}}
+        return FakeOdp(json.dumps(payload).encode("utf-8"))
+    if "pl.wikipedia.org/w/api.php" in url:
+        payload = {"query": {"search": [{
+            "title": "Manhattan",
+            "snippet": "Manhattan ma około 21,6 km długości.",
+        }]}}
+        return FakeOdp(json.dumps(payload).encode("utf-8"))
+    if "pl.wiktionary.org/w/api.php" in url:
+        payload = {"query": {"search": [{
+            "title": "Manhattan", "snippet": "nazwa własna; dzielnica Nowego Jorku",
+        }]}}
+        return FakeOdp(json.dumps(payload).encode("utf-8"))
+    if "example.org" in url or "pl.wikipedia.org/wiki/Manhattan" in url:
+        return FakeOdp(HTML_MANHATTAN)
+    raise urllib.error.URLError("brak takiego źródła w teście: " + url)
+
+
 class TestInternet(unittest.TestCase):
     def test_pobierz_strone(self):
         d = pobierz_strone("https://example.org/wisla", opener=opener_strony)
@@ -75,6 +115,49 @@ class TestInternet(unittest.TestCase):
 
     def test_szukaj_offline(self):
         self.assertEqual(szukaj_w_interniecie("cokolwiek", opener=opener_offline), [])
+
+    def test_wiele_zrodel_i_deduplikacja(self):
+        wyczysc_cache()
+        wyn = szukaj_w_interniecie("Manhattan długość", opener=opener_wiele_zrodel,
+                                   timeout=2, limit=8)
+        urle = [w["url"] for w in wyn]
+        self.assertEqual(len(urle), len(set(urle)))
+        self.assertTrue(any("pl.wikipedia.org/wiki/Manhattan" in u for u in urle), urle)
+        self.assertTrue(any(w["zrodlo"] == "Polska Wikipedia" for w in wyn), wyn)
+
+    def test_odpowiedz_z_internetu_wybiera_zdanie(self):
+        wyczysc_cache()
+        r = odpowiedz_z_internetu("Jaką długość ma Manhattan?",
+                                  opener=opener_wiele_zrodel, timeout=2)
+        self.assertIsNotNone(r)
+        self.assertIn("21,6", r["odpowiedz"])
+        self.assertIn("Manhattan", r["odpowiedz"])
+        self.assertTrue(r["strony"], r)
+
+    def test_pobierz_strony_rowno_i_w_kolejnosci(self):
+        wyczysc_cache()
+        urls = ["https://example.org/a", "https://example.org/b",
+                "https://example.org/c"]
+        strony = pobierz_strony(urls, opener=opener_strony, timeout=2, maks=3)
+        self.assertEqual([s["url"] for s in strony], urls)
+
+    def test_cache_wyszukiwania(self):
+        wyczysc_cache()
+        wywolania = []
+
+        def opener_liczacy(req, timeout=None):
+            wywolania.append(1)
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "duckduckgo" in url:
+                return FakeOdp(HTML_DDG)
+            raise urllib.error.URLError("nie ma")
+
+        q = "zapytanie tylko do cache 98765"
+        pierwszy = szukaj_w_interniecie(q, opener=opener_liczacy, timeout=2)
+        n1 = len(wywolania)
+        drugi = szukaj_w_interniecie(q, opener=opener_liczacy, timeout=2)
+        self.assertEqual(pierwszy, drugi)
+        self.assertEqual(len(wywolania), n1)
 
 
 if __name__ == "__main__":

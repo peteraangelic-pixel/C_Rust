@@ -23,9 +23,10 @@ import gzip
 import json
 import sqlite3
 import threading
+from collections import Counter
 from pathlib import Path
 
-from .jezyk import lematyzuj, normalizuj, tokeny, tokeny_lemat
+from .jezyk import WYJATKI, lematyzuj, normalizuj, tokeny, tokeny_lemat
 from .leksykon import FORMY
 
 # słowa pytające/funkcyjne, które nie niosą treści przy dopasowaniu faktów
@@ -79,6 +80,7 @@ class BazaDanych:
         self._tworz_tabele()
         if self.conn.execute("SELECT COUNT(*) FROM fakt").fetchone()[0] == 0:
             self._zasej()
+        self._wczytaj_nauczone_formy()
 
     # ------------------------------------------------------------ budowa
     @property
@@ -107,9 +109,33 @@ class BazaDanych:
                 id INTEGER PRIMARY KEY, tekst TEXT, url TEXT, UNIQUE(tekst, url));
             CREATE VIRTUAL TABLE IF NOT EXISTS zdanie_fts
                 USING fts5(plemat, tekst);
+            CREATE TABLE IF NOT EXISTS stat_token(
+                forma TEXT PRIMARY KEY, lemat TEXT,
+                liczba INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS stat_bigram(
+                a TEXT, b TEXT, liczba INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(a, b));
+            CREATE TABLE IF NOT EXISTS kandydatura_formy(
+                forma TEXT, lemat TEXT, liczba INTEGER NOT NULL DEFAULT 0,
+                strony INTEGER NOT NULL DEFAULT 0, ostatnia_data TEXT,
+                PRIMARY KEY(forma, lemat));
+            CREATE TABLE IF NOT EXISTS obserwacja_strony(
+                url TEXT, forma TEXT, lemat TEXT,
+                PRIMARY KEY(url, forma, lemat));
             """
         )
         c.commit()
+
+    def _wczytaj_nauczone_formy(self):
+        """Formy zaakceptowane w poprzednich sesjach wracają do lematyzatora."""
+        try:
+            wiersze = self.conn.execute(
+                "SELECT forma, lemat FROM forma").fetchall()
+        except sqlite3.Error:
+            return
+        for forma, lemat in wiersze:
+            if forma and lemat:
+                FORMY[forma] = lemat
 
     def _zasej(self):
         plik = self.katalog / "baza_wiedzy.json"
@@ -180,36 +206,121 @@ class BazaDanych:
 
     # ------------------------------------------------- nauka ze stron WWW
     def zapisz_strone(self, url: str, tytul: str, zdania) -> dict:
-        """Zapisz stronę i jej zdania; wyharvestuj nowe formy słów do słownika."""
+        """Zapisz stronę i zdania; obserwuj język i przyjmuj formy po dowodach.
+
+        Nowe słowo nie wchodzi do słownika po jednym wystąpieniu. Najpierw
+        powstaje kandydatura forma->lemat zliczana per strona; do ``forma``
+        (i lematyzatora w pamięci) trafia dopiero po progu: co najmniej
+        5 potwierdzeń, dominacja propozycji >=70% oraz obserwacja na co
+        najmniej 2 stronach (albo >=15 potwierdzeń na jednej długiej stronie).
+        """
         self.conn.execute(
             "INSERT OR REPLACE INTO strona(url, tytul, data) VALUES(?,?,date('now'))",
             (url, tytul))
-        nowe_formy = 0
         zapisane = 0
-        for zdanie in zdania:
-            zdanie = zdanie.strip()
+        nowe_zdania = []
+        tokeny_stat = Counter()
+        bigramy_stat = Counter()
+        kandydaci_lokalni = Counter()
+
+        for zdanie_raw in zdania or []:
+            zdanie = str(zdanie_raw).strip()
             if len(zdanie) < 25:
                 continue
             kursor = self.conn.execute(
                 "INSERT OR IGNORE INTO zdanie(tekst, url) VALUES(?,?)", (zdanie, url))
-            if kursor.rowcount:
+            nowy = bool(kursor.rowcount)
+            if nowy:
                 zapisane += 1
+                nowe_zdania.append(zdanie)
                 ple = " ".join(tokeny_lemat(zdanie))
                 self.conn.execute(
                     "INSERT INTO zdanie_fts(rowid, plemat, tekst) VALUES(?,?,?)",
                     (kursor.lastrowid, ple, zdanie))
-            for tok in tokeny(zdanie):
-                if tok in FORMY or len(tok) < 4:
+            else:
+                # zdanie już znane — nie zawyżamy statystyk ponownym zapisem
+                continue
+            toks = tokeny(zdanie)
+            lematy = [lematyzuj(tok) for tok in toks]
+            tokeny_stat.update(toks)
+            bigramy_stat.update(zip(lematy, lematy[1:]))
+            for tok, lem in zip(toks, lematy):
+                if len(tok) < 4 or tok in FORMY or tok in WYJATKI:
                     continue
-                lem = lematyzuj(tok)
                 if lem != tok and len(lem) >= 3:
-                    FORMY[tok] = lem          # żyje też w bieżącej sesji
-                    self.conn.execute(
-                        "INSERT OR IGNORE INTO forma(forma, lemat) VALUES(?,?)",
-                        (tok, lem))
-                    nowe_formy += 1
+                    kandydaci_lokalni[(tok, lem)] += 1
+
+        # --- statystyki użycia języka (formy + bigramy lematów)
+        # Gdy binarka Rust/Rayon jest zbudowana, tokeny/bigramy liczy ona
+        # równolegle; bez niej zostają liczniki z pętli powyżej.
+        try:
+            from .rust_akcelerator import statystyki_korpusu as _rust_statystyki
+            _dane_rust = _rust_statystyki(nowe_zdania, timeout=3.0) if nowe_zdania else None
+        except Exception:
+            _dane_rust = None
+        if _dane_rust and _dane_rust.get("tokeny"):
+            tokeny_stat = Counter(
+                {str(k): int(v) for k, v in _dane_rust["tokeny"].items()})
+            bigramy_rust = Counter()
+            for klucz, liczba in (_dane_rust.get("bigramy") or {}).items():
+                czesci = str(klucz).split(" ")
+                if len(czesci) == 2:
+                    bigramy_rust[(lematyzuj(czesci[0]), lematyzuj(czesci[1]))] += int(liczba)
+            bigramy_stat = bigramy_rust
+        for forma, liczba in tokeny_stat.items():
+            lem = FORMY.get(forma) or lematyzuj(forma)
+            self.conn.execute(
+                """INSERT INTO stat_token(forma, lemat, liczba) VALUES(?,?,?)
+                   ON CONFLICT(forma) DO UPDATE SET
+                     lemat=excluded.lemat, liczba=stat_token.liczba+excluded.liczba""",
+                (forma, lem, int(liczba)))
+        for (a, b), liczba in bigramy_stat.items():
+            self.conn.execute(
+                """INSERT INTO stat_bigram(a, b, liczba) VALUES(?,?,?)
+                   ON CONFLICT(a, b) DO UPDATE SET
+                     liczba=stat_bigram.liczba+excluded.liczba""",
+                (a, b, int(liczba)))
+
+        # --- kandydatury form: liczba wystąpień + liczba różnych stron
+        for (forma, lemat), lokalnie in kandydaci_lokalni.items():
+            kursor = self.conn.execute(
+                "INSERT OR IGNORE INTO obserwacja_strony(url, forma, lemat) VALUES(?,?,?)",
+                (url, forma, lemat))
+            nowa_strona = 1 if kursor.rowcount else 0
+            self.conn.execute(
+                """INSERT INTO kandydatura_formy(forma, lemat, liczba, strony, ostatnia_data)
+                   VALUES(?,?,?,?,date('now'))
+                   ON CONFLICT(forma, lemat) DO UPDATE SET
+                     liczba=kandydatura_formy.liczba+excluded.liczba,
+                     strony=kandydatura_formy.strony+excluded.strony,
+                     ostatnia_data=excluded.ostatnia_data""",
+                (forma, lemat, int(lokalnie), nowa_strona))
+
+        przyjete = 0
+        for forma in {f for f, _lem in kandydaci_lokalni}:
+            if forma in FORMY:
+                continue
+            wiersze = self.conn.execute(
+                "SELECT lemat, liczba, strony FROM kandydatura_formy WHERE forma=?",
+                (forma,)).fetchall()
+            suma = sum(int(l) for _lem, l, _s in wiersze)
+            if not suma:
+                continue
+            lemat, liczba, strony = max(wiersze, key=lambda w: int(w[1]))
+            liczba, strony = int(liczba), int(strony)
+            if liczba >= 5 and liczba / suma >= 0.7 and (strony >= 2 or liczba >= 15):
+                kursor = self.conn.execute(
+                    "INSERT OR IGNORE INTO forma(forma, lemat) VALUES(?,?)",
+                    (forma, lemat))
+                FORMY[forma] = lemat
+                if kursor.rowcount:
+                    przyjete += 1
         self.conn.commit()
-        return {"zdania": zapisane, "formy": nowe_formy}
+        return {
+            "zdania": zapisane, "formy": przyjete,
+            "kandydaci": len(kandydaci_lokalni),
+            "tokeny": len(tokeny_stat), "bigramy": len(bigramy_stat),
+        }
 
     def szukaj_w_zdaniach(self, tekst: str):
         """(zdanie, url) nauczone z internetu albo None."""
@@ -248,6 +359,46 @@ class BazaDanych:
         return None
 
     # ------------------------------------------------------------ stan
+    def statystyki_jezyka(self, limit: int = 8) -> dict:
+        """Co model zaobserwował w pobranych tekstach (bez zgadywania)."""
+        def wiersze(sql, params=()):
+            try:
+                return self.conn.execute(sql, params).fetchall()
+            except sqlite3.Error:
+                return []
+
+        def scalar(sql):
+            try:
+                wartosc = self.conn.execute(sql).fetchone()[0]
+            except Exception:
+                return 0
+            return int(wartosc or 0)
+
+        return {
+            "zaobserwowane_wystapienia": scalar(
+                "SELECT COALESCE(SUM(liczba),0) FROM stat_token"),
+            "unikalne_formy": scalar("SELECT COUNT(*) FROM stat_token"),
+            "unikalne_bigramy": scalar("SELECT COUNT(*) FROM stat_bigram"),
+            "kandydaci_form": scalar(
+                "SELECT COUNT(DISTINCT forma) FROM kandydatura_formy"),
+            "przyjete_formy": scalar("SELECT COUNT(*) FROM forma"),
+            "najczestsze_formy": [
+                {"forma": f, "lemat": lem, "liczba": int(n)}
+                for f, lem, n in wiersze(
+                    "SELECT forma, lemat, liczba FROM stat_token "
+                    "ORDER BY liczba DESC, forma LIMIT ?", (limit,))],
+            "najczestsze_bigramy": [
+                {"bigram": f"{a} {b}", "liczba": int(n)}
+                for a, b, n in wiersze(
+                    "SELECT a, b, liczba FROM stat_bigram "
+                    "ORDER BY liczba DESC, a, b LIMIT ?", (limit,))],
+            "kandydaci": [
+                {"forma": f, "lemat": lem, "liczba": int(n), "strony": int(s)}
+                for f, lem, n, s in wiersze(
+                    "SELECT forma, lemat, liczba, strony FROM kandydatura_formy "
+                    "ORDER BY liczba DESC, forma LIMIT ?", (limit,))],
+        }
+
     def statystyki(self) -> dict:
         def ile(sql):
             return self.conn.execute(sql).fetchone()[0]
@@ -256,6 +407,10 @@ class BazaDanych:
             "formy": ile("SELECT COUNT(*) FROM forma"),
             "strony": ile("SELECT COUNT(*) FROM strona"),
             "zdania": ile("SELECT COUNT(*) FROM zdanie"),
+            "kandydaci_form": ile(
+                "SELECT COUNT(DISTINCT forma) FROM kandydatura_formy"),
+            "obserwacje_tokenow": ile(
+                "SELECT COALESCE(SUM(liczba),0) FROM stat_token"),
             "rozmiar_b": self.sciezka.stat().st_size if self.sciezka.exists() else 0,
         }
 

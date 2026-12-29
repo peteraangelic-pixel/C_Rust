@@ -458,6 +458,135 @@ pub fn dokladnosc<F: Fn(&str) -> Option<String>>(
     dobre as f64 / przyklady.len() as f64
 }
 
+// ---------------------------------------------------------------- korpus WWW
+// Goraca sciezka nauki z internetu: ranking zdan wzgledem pytania oraz
+// statystyki korpusu liczone rownolegle (rayon, deterministyczny wynik).
+
+const STOP_RANKINGU: &[&str] = &[
+    "jak", "jaka", "jaki", "jakie", "kto", "co", "gdzie", "kiedy", "dlaczego",
+    "ile", "czy", "czym", "jest", "sa", "byc", "miec", "ten", "ta", "te", "to",
+    "ktory", "ktora", "ktore", "sie", "w", "z", "na", "do", "i", "a", "albo",
+    "lub", "ze", "po", "od", "przy", "dla", "przez", "o", "u", "za", "nad",
+    "pod", "miedzy",
+];
+
+const SLOVA_LICZBOWE: &[&str] = &[
+    "dlugosc", "szerokosc", "wysokosc", "powierzchnia", "odleglosc", "wiek",
+    "lata", "rok", "ludnosc", "populacja", "masa", "predkosc", "temperatura",
+    "cena", "ilosc", "liczba", "metry", "kilometry", "kilometrow", "kilometra",
+];
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WynikZdania {
+    pub indeks: usize,
+    pub tekst: String,
+    pub punkty: f64,
+    pub pokrycie: usize,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StatystykiKorpusu {
+    pub tokeny: BTreeMap<String, usize>,
+    pub bigramy: BTreeMap<(String, String), usize>,
+}
+
+fn termy_pytania(zapytanie: &str) -> BTreeSet<String> {
+    tokeny_lemat(zapytanie)
+        .into_iter()
+        .filter(|tok| tok.chars().count() >= 3 && !STOP_RANKINGU.contains(&tok.as_str()))
+        .collect()
+}
+
+/// Rankingu je równolegle wszystkie zdania; sortowanie jest deterministyczne:
+/// punkty malejaco, potem pokrycie, potem pierwotna kolejnosc zdania.
+pub fn ranking_zadan(zapytanie: &str, zdania: &[String]) -> Vec<WynikZdania> {
+    let termy = termy_pytania(zapytanie);
+    if termy.is_empty() {
+        return Vec::new();
+    }
+    let liczbowe = tokeny(zapytanie)
+        .iter()
+        .any(|tok| SLOVA_LICZBOWE.contains(&tok.as_str()))
+        || termy
+            .iter()
+            .any(|tok| SLOVA_LICZBOWE.contains(&tok.as_str()));
+    let mut wyniki: Vec<WynikZdania> = zdania
+        .par_iter()
+        .enumerate()
+        .filter_map(|(indeks, zdanie)| {
+            if zdanie.chars().count() < 20 {
+                return None;
+            }
+            let lematy: BTreeSet<String> = tokeny_lemat(zdanie).into_iter().collect();
+            let pokrycie = termy.intersection(&lematy).count();
+            if pokrycie == 0 {
+                return None;
+            }
+            let mut punkty =
+                pokrycie as f64 * 2.0 + pokrycie as f64 / lematy.len().max(1) as f64;
+            if liczbowe && zdanie.chars().any(|c| c.is_numeric()) {
+                punkty += 2.0;
+            }
+            let znorm = normalizuj(zdanie);
+            if znorm.contains("zobacz tez")
+                || znorm.contains("nawigacja")
+                || znorm.contains("polityka prywatnosci")
+            {
+                punkty -= 3.0;
+            }
+            Some(WynikZdania {
+                indeks,
+                tekst: zdanie.clone(),
+                punkty,
+                pokrycie,
+            })
+        })
+        .collect();
+    wyniki.sort_by(|a, b| {
+        b.punkty
+            .partial_cmp(&a.punkty)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.pokrycie.cmp(&a.pokrycie))
+            .then_with(|| a.indeks.cmp(&b.indeks))
+    });
+    wyniki.truncate(10);
+    wyniki
+}
+
+/// Statystyki tokenow i bigramow po znormalizowanych tokenach (rayon + merge).
+pub fn statystyki_korpusu(teksty: &[String]) -> StatystykiKorpusu {
+    let czesci: Vec<(
+        BTreeMap<String, usize>,
+        BTreeMap<(String, String), usize>,
+    )> = teksty
+        .par_iter()
+        .map(|tekst| {
+            let toks = tokeny(tekst);
+            let mut tokeny = BTreeMap::new();
+            for tok in &toks {
+                *tokeny.entry(tok.clone()).or_default() += 1;
+            }
+            let mut bigramy = BTreeMap::new();
+            for para in toks.windows(2) {
+                *bigramy
+                    .entry((para[0].clone(), para[1].clone()))
+                    .or_default() += 1;
+            }
+            (tokeny, bigramy)
+        })
+        .collect();
+    let mut wynik = StatystykiKorpusu::default();
+    for (tokeny, bigramy) in czesci {
+        for (tok, n) in tokeny {
+            *wynik.tokeny.entry(tok).or_default() += n;
+        }
+        for (para, n) in bigramy {
+            *wynik.bigramy.entry(para).or_default() += n;
+        }
+    }
+    wynik
+}
+
 #[cfg(test)]
 mod testy {
     use super::*;
@@ -487,6 +616,29 @@ mod testy {
         let b = Bayes::ucz(&ex);
         let acc = dokladnosc(|t| b.przewiduj(t).0, &ex);
         assert!(acc >= 0.9, "dokladnosc={acc}");
+    }
+
+    #[test]
+    fn ranking_wybiera_zdanie_z_liczba() {
+        let zdania = vec![
+            "Manhattan jest jedną z dzielnic Nowego Jorku.".to_string(),
+            "Manhattan ma około 21,6 km długości.".to_string(),
+            "W mieście działa wiele muzeów i teatrów.".to_string(),
+        ];
+        let wynik = ranking_zadan("Jaką długość ma Manhattan?", &zdania);
+        assert_eq!(wynik.first().map(|w| w.indeks), Some(1));
+        assert!(wynik[0].pokrycie >= 2, "pokrycie={}", wynik[0].pokrycie);
+    }
+
+    #[test]
+    fn korpus_liczy_tokeny_i_bigramy() {
+        let teksty = vec!["Kot je kota.".to_string(), "Kot śpi.".to_string()];
+        let st = statystyki_korpusu(&teksty);
+        assert_eq!(st.tokeny.get("kot"), Some(&2));
+        assert_eq!(
+            st.bigramy.get(&("kot".to_string(), "je".to_string())),
+            Some(&1)
+        );
     }
 
     #[test]

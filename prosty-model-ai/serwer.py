@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from mini_mozg import MiniMozg
+from mini_mozg import rust_akcelerator
 from mini_mozg import siec as modul_sieci
 
 KATALOG = Path(__file__).resolve().parent
@@ -50,8 +51,14 @@ class Handler(BaseHTTPRequestHandler):
                 stan = {
                     "model": MOZG.model_typ,
                     "internet": MOZG.dostep_do_internetu,
+                    "zrodla_internetu": [
+                        "Polska Wikipedia", "Polski Wiktionary",
+                        "Wikibooks/Wikisource/Wikivoyage/Wikinews",
+                        "web (DuckDuckGo: PWN/GOV/EDU itd.)",
+                    ],
                     "pamiec_qa": len(MOZG.pamiec.qa),
                     "pamiec_relacje": len(MOZG.pamiec.relacje),
+                    "jezyk": MOZG.statystyki_jezyka(3),
                 }
             return self._json(stan)
         if self.path == "/api/porownaj":
@@ -119,8 +126,11 @@ def main():
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     args = ap.parse_args()
     serwer = ThreadingHTTPServer((args.host, args.port), Handler)
+    binarka = rust_akcelerator.znajdz_binar()
     print(f"MiniMozg nasluchuje na {args.host}:{args.port} "
-          f"(model: {MOZG.model_typ}, internet: {MOZG.dostep_do_internetu})", flush=True)
+          f"(model: {MOZG.model_typ}, internet: {MOZG.dostep_do_internetu}, "
+          f"akcelerator Rust: {binarka if binarka else 'brak (fallback Python)'})",
+          flush=True)
     try:
         serwer.serve_forever()
     except KeyboardInterrupt:

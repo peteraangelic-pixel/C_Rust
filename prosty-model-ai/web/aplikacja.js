@@ -11,6 +11,7 @@ const PRZYKLADY = [
   "policz (2+3)^2",
   "ile to 15% z 200?",
   "jaka jest stolica Polski?",
+  "Jaką długość ma Manhattan?",
   "wszyscy koty sa zwierzeta; mruczek jest kot; czy mruczek jest zwierzeta?",
   "opowiedz żart",
   "naucz się: stolica Norwegii = Oslo",
@@ -91,9 +92,12 @@ async function odswiezStan() {
     const s = await pobierzJSON(resp);
     document.getElementById("stan-model").textContent = s.model;
     document.getElementById("stan-internet").textContent =
-      s.internet ? "włączony (Wikipedia)" : "wyłączony (offline)";
+      s.internet ? "włączony (" + ((s.zrodla_internetu || []).join(", ") || "web") + ")"
+        : "wyłączony (offline)";
     document.getElementById("stan-pamiec").textContent =
-      s.pamiec_qa + " faktów, " + s.pamiec_relacje + " relacji";
+      s.pamiec_qa + " faktów, " + s.pamiec_relacje + " relacji" +
+      (s.jezyk ? " · język: " + s.jezyk.zaobserwowane_wystapienia +
+        " obserwacji, " + s.jezyk.kandydaci_form + " kandydatów form" : "");
   } catch (e) { /* panel informacyjny — cisza przy błędzie */ }
 }
 odswiezStan();

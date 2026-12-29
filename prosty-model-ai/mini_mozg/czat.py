@@ -42,8 +42,12 @@ _ODPOWIEDZI = {
               "  • wnioskować: 'wszyscy koty sa zwierzeta; mruczek jest kot; czy mruczek jest zwierzeta?'\n"
               "  • nauczyć się nowego: 'naucz się: stolica Norwegii = Oslo'\n"
               "  • zapamiętać relację: 'zapamiętaj: mruczek jest kot'\n"
-              "  • gdy nie wiem — zapytać Wikipedii (jeśli jest internet)\n"
+              "  • gdy nie wiem — równolegle przeszukać polską Wikipedię, Wiktionary,\n"
+              "    siostrzane projekty Wikimedia i web, pobrać najlepsze strony\n"
+              "    i wybrać zdanie z odpowiedzią (źródło pokażę przy odpowiedzi)\n"
               "  • nauczyć się z dowolnej strony: 'naucz się ze strony https://…'\n"
+              "  • uczyć się języka z tekstów: 'naucz się języka: <temat>'\n"
+              "  • statystyki nauczonego języka: 'statystyki języka'\n"
               "  • szukać w internecie: 'poszukaj: ile lat ma …'\n"
               "  • 'oceń siebie' — autoocena jakości; 'samodoskonal się' — poprawka z walidacją"],
     "podziekowanie": ["Nie ma za co!", "Miło mi pomóc."],
@@ -78,7 +82,8 @@ _PYTANIE_FAKTYCZNE = ("jaka", "jaki", "jakie", "kto", "gdzie", "kiedy", "co", "c
 class MiniMozg:
     def __init__(self, katalog_danych=None, pamiec_path=None, szukaj=None,
                  dostep_do_internetu: bool = True, uzyj_sieci: bool = False,
-                 sciezka_bazy=None, pobierz_strone=None, szukaj_web=None):
+                 sciezka_bazy=None, pobierz_strone=None, szukaj_web=None,
+                 odpowiedz_z_internetu=None):
         baza = Path(katalog_danych) if katalog_danych else Path(__file__).resolve().parent.parent / "dane"
         self._katalog = baza
         self.pamiec = Pamiec(pamiec_path or (baza / "pamiec.json"))
@@ -86,6 +91,7 @@ class MiniMozg:
         self._szukaj_wlasna = szukaj is not None
         self._pobierz_strone = pobierz_strone
         self._szukaj_web = szukaj_web
+        self._odpowiedz_z_internetu = odpowiedz_z_internetu
         self.dostep_do_internetu = dostep_do_internetu
         self._licznik = 0
 
@@ -197,6 +203,118 @@ class MiniMozg:
         return None
 
     # ---------------------------------------------------- nauka z internetu
+    def _ma_wlasny_dostep_internetu(self) -> bool:
+        return bool(self.dostep_do_internetu or self._szukaj_wlasna
+                    or self._szukaj_web is not None
+                    or self._odpowiedz_z_internetu is not None)
+
+    @staticmethod
+    def _normalizuj_wynik_internetu(wynik):
+        if not wynik:
+            return None
+        if isinstance(wynik, str):
+            return {"odpowiedz": wynik, "url": "", "tytul": "",
+                    "zrodlo": "Polska Wikipedia", "pewnosc": 1.0,
+                    "wyniki": [], "strony": []}
+        if isinstance(wynik, dict):
+            out = dict(wynik)
+            out.setdefault("odpowiedz", "")
+            out.setdefault("url", "")
+            out.setdefault("tytul", "")
+            out.setdefault("zrodlo", "web")
+            out.setdefault("pewnosc", 1.0)
+            out.setdefault("wyniki", [])
+            out.setdefault("strony", [])
+            return out
+        return None
+
+    def _pytaj_o_internet(self, pytanie: str):
+        """Jeden punkt wejścia do internetu: mocki testowe albo szybki provider."""
+        try:
+            if self._odpowiedz_z_internetu is not None:
+                return self._normalizuj_wynik_internetu(
+                    self._odpowiedz_z_internetu(pytanie))
+            if self._szukaj_wlasna:
+                return self._normalizuj_wynik_internetu(self.szukaj(pytanie))
+            if self._szukaj_web is not None:
+                wyn = self._szukaj_web(pytanie)
+                if isinstance(wyn, dict):
+                    return self._normalizuj_wynik_internetu(wyn)
+                if wyn:
+                    top = wyn[0]
+                    return {
+                        "odpowiedz": top.get("opis", ""), "url": top.get("url", ""),
+                        "tytul": top.get("tytul", ""), "zrodlo": top.get("zrodlo", "web"),
+                        "pewnosc": 1.0, "wyniki": list(wyn), "strony": [],
+                    }
+                return None
+            return self._normalizuj_wynik_internetu(
+                modul_internetu.odpowiedz_z_internetu(pytanie, timeout=6.0))
+        except Exception:
+            return None
+
+    def _ucz_z_internetu(self, pytanie: str, wynik) -> dict:
+        """Zapisz pobrane strony/zdania i (przy dobrej pewności) fakt z URL."""
+        totals = {"zdania": 0, "formy": 0, "kandydaci": 0, "tokeny": 0, "bigramy": 0}
+        if self.baza_danych is None or not wynik:
+            return totals
+        for strona in wynik.get("strony") or []:
+            if not isinstance(strona, dict):
+                continue
+            zdania = strona.get("zdania") or []
+            if not zdania and strona.get("tekst"):
+                zdania = modul_internetu._zdania_z_tekstu(strona["tekst"])
+            st = self.baza_danych.zapisz_strone(
+                str(strona.get("url", "")), str(strona.get("tytul", "")),
+                zdania) or {}
+            for k in totals:
+                totals[k] += int(st.get(k, 0) or 0)
+        odpowiedz = str(wynik.get("odpowiedz", "") or "").strip()
+        try:
+            pewnosc = float(wynik.get("pewnosc", 1.0))
+        except (TypeError, ValueError):
+            pewnosc = 1.0
+        if odpowiedz and pewnosc >= 0.45:
+            zrodlo = str(wynik.get("url") or wynik.get("zrodlo") or "internet")
+            self.baza_danych.zapisz_fakt(pytanie, odpowiedz, zrodlo)
+        return totals
+
+    def statystyki_jezyka(self, limit: int = 8) -> dict:
+        if self.baza_danych is None:
+            return {"zaobserwowane_wystapienia": 0, "unikalne_formy": 0,
+                    "unikalne_bigramy": 0, "kandydaci_form": 0,
+                    "najczestsze_formy": [], "najczestsze_bigramy": [],
+                    "kandydaci": []}
+        return self.baza_danych.statystyki_jezyka(limit)
+
+    def _probuj_statystyki_jezyka(self, tekst: str):
+        low = normalizuj(tekst)
+        wyzwalacze = (
+            "statystyki jezyka", "jakiego polskiego sie nauczyles",
+            "czego sie nauczyles z internetu", "nauczone formy",
+            "kandydaci form", "kandydaci lematow",
+        )
+        if not any(w in low for w in wyzwalacze):
+            return None
+        if self.baza_danych is None:
+            return "Baza danych jest niedostępna, więc nie mam statystyk języka."
+        st = self.baza_danych.statystyki_jezyka(5)
+        if not st["zaobserwowane_wystapienia"]:
+            return ("Jeszcze nic nie zaobserwowałem w tekstach z internetu. "
+                    "Napisz 'naucz się języka: <temat>' albo 'poszukaj: <pytanie>'.")
+        formy = ", ".join(
+            f"{x['forma']}->{x['lemat']} ({x['liczba']})"
+            for x in st["najczestsze_formy"][:5]) or "—"
+        kandydaci = ", ".join(
+            f"{x['forma']}->{x['lemat']} ({x['liczba']}, stron: {x['strony']})"
+            for x in st["kandydaci"][:5]) or "—"
+        return ("Statystyki języka z pobranych tekstów:\n"
+                f"• zaobserwowanych wystąpień tokenów: {st['zaobserwowane_wystapienia']}\n"
+                f"• unikalnych form / bigramów: {st['unikalne_formy']} / {st['unikalne_bigramy']}\n"
+                f"• kandydatów form: {st['kandydaci_form']} (przyjmuję po progu dowodów)\n"
+                f"• najczęstsze formy: {formy}\n"
+                f"• kandydaci: {kandydaci}")
+
     def _probuj_internetowa_nauka(self, tekst: str):
         t = tekst.strip()
         low = normalizuj(t)
@@ -217,25 +335,54 @@ class MiniMozg:
                         "jest niedostępna, więc nie mogę jej zapamiętać.")
             st = self.baza_danych.zapisz_strone(strona["url"], strona["tytul"],
                                                  strona["zdania"])
-            return (f"Pobrałem stronę „{strona['tytul']}” i zapisałem {st['zdania']} "
-                    f"zdań oraz {st['formy']} nowych form słów w lokalnej bazie. "
-                    "Zapytaj mnie teraz o coś z tej strony.")
+            return (f"Pobrałem stronę „{strona['tytul']}”: zapisałem {st.get('zdania', 0)} "
+                    f"zdań, zaobserwowałem {st.get('tokeny', 0)} form i "
+                    f"{st.get('bigramy', 0)} bigramów; kandydatów lematów: "
+                    f"{st.get('kandydaci', 0)}, przyjętych po progu dowodów: "
+                    f"{st.get('formy', 0)}. Zapytaj mnie teraz o coś z tej strony.")
+        m_lang = re.match(
+            r"(?i)(?:naucz\s+(?:się|sie)\s+(?:języka|jezyka)|"
+            r"ucz\s+(?:się|sie)\s+(?:języka|jezyka))"
+            r"(?:\s+(?:ze|z)\s+(?:internetu|sieci|wyszukiwania))?"
+            r"\s*(?::|-)?\s*(.+)$", t.strip())
+        if m_lang:
+            temat = m_lang.group(1).strip(" ?")
+            if not self._ma_wlasny_dostep_internetu():
+                return "Mam wyłączony dostęp do internetu, więc nie mogę się uczyć z tekstów."
+            wynik = self._pytaj_o_internet(temat)
+            if not wynik or not str(wynik.get("odpowiedz", "")).strip():
+                return "Nie znalazłem tekstów w internecie (albo nie mam połączenia)."
+            st = self._ucz_z_internetu(temat, wynik)
+            js = self.statystyki_jezyka(3)
+            kandydaci = ", ".join(
+                f"{x['forma']}->{x['lemat']}" for x in js.get("kandydaci", [])[:3]) or "—"
+            return (f"Przeczytałem teksty o temacie „{temat}”: zapisałem "
+                    f"{st['zdania']} nowych zdań, zaobserwowałem {st['tokeny']} form; "
+                    f"przyjętych form po progu dowodów: {st['formy']}. "
+                    f"Kandydaci lematów: {kandydaci}. Źródło: "
+                    f"{wynik.get('url') or wynik.get('zrodlo', 'web')}.")
+
         m = re.match(r"(?i)(?:poszukaj|szukaj|znajdz|sprawdz)"
                      r"(?:\s+w\s+(?:internecie|sieci))?\s*:?\s+(.+)$", t)
         if m:
             pytanie = m.group(1).strip(" ?")
-            if not self.dostep_do_internetu and self._szukaj_web is None:
+            if not self._ma_wlasny_dostep_internetu():
                 return "Mam wyłączony dostęp do internetu, więc nie mogę szukać."
-            szukaj = self._szukaj_web or modul_internetu.szukaj_w_interniecie
-            wyn = szukaj(pytanie)
-            if not wyn:
+            wynik = self._pytaj_o_internet(pytanie)
+            if not wynik or not str(wynik.get("odpowiedz", "")).strip():
                 return "Nie znalazłem nic w internecie (albo nie mam połączenia)."
-            top = wyn[0]
-            if self.baza_danych is not None:
-                self.baza_danych.zapisz_fakt(pytanie, top["opis"], top["url"])
-            zrodla = "; ".join(w["url"] for w in wyn[:3])
-            return (f"Znalazłem: {top['opis']} Źródła: {zrodla} "
-                    "(zapamiętałem to w bazie.)")
+            self._ucz_z_internetu(pytanie, wynik)
+            zrodla = []
+            for w in wynik.get("wyniki") or []:
+                url = str(w.get("url", ""))
+                if url and url not in zrodla:
+                    zrodla.append(url)
+            url0 = str(wynik.get("url", ""))
+            if url0 and url0 not in zrodla:
+                zrodla.insert(0, url0)
+            return (f"Znalazłem: {str(wynik['odpowiedz']).strip()} "
+                    f"Źródła: {'; '.join(zrodla[:3])} "
+                    "(zapamiętałem strony i obserwacje językowe w bazie.)")
         return None
 
     # ------------------------------------------------------------- kalkulator
@@ -286,6 +433,11 @@ class MiniMozg:
         r = self._probuj_autoocena(tekst)
         if r:
             self.ostatnie_zrodlo = "autoocena/samodoskonalenie"
+            return r
+        # 1d) statystyki języka zaobserwowanego w tekstach z internetu
+        r = self._probuj_statystyki_jezyka(tekst)
+        if r:
+            self.ostatnie_zrodlo = "internet (statystyki języka)"
             return r
         # 2) kalkulator
         r = self._probuj_liczyc(tekst)
@@ -355,23 +507,16 @@ class MiniMozg:
                 self.ostatnia_pewnosc = round(pewnosc, 3)
                 warianty = _ODPOWIEDZI[intencja]
                 return warianty[self._licznik % len(warianty)]
-        # 6) pytanie faktyczne -> internet, jeśli dostępny
+        # 6) pytanie faktyczne -> szybki, równoległy retrieval z internetu
         if faktyczne:
-            if self.dostep_do_internetu:
-                wynik = self.szukaj(temat or tekst)
-                if wynik:
-                    self.ostatnie_zrodlo = "internet (Wikipedia)"
-                    return f"Z internetu (Wikipedia): {wynik}"
-                if not self._szukaj_wlasna:   # brak wstrzykniętego mocka -> szeroki web
-                    wyn = (self._szukaj_web
-                           or modul_internetu.szukaj_w_interniecie)(temat or tekst)
-                    if wyn:
-                        top = wyn[0]
-                        if self.baza_danych is not None:
-                            self.baza_danych.zapisz_fakt(temat or tekst,
-                                                         top["opis"], top["url"])
-                        self.ostatnie_zrodlo = "internet (web)"
-                        return f"Z internetu ({top['url']}): {top['opis']}"
+            if self._ma_wlasny_dostep_internetu():
+                wynik = self._pytaj_o_internet(temat or tekst)
+                if wynik and str(wynik.get("odpowiedz", "")).strip():
+                    self._ucz_z_internetu(temat or tekst, wynik)
+                    zrodlo = str(wynik.get("zrodlo") or "web")
+                    self.ostatnie_zrodlo = f"internet ({zrodlo})"
+                    return (f"Z internetu ({zrodlo}): "
+                            f"{str(wynik['odpowiedz']).strip()}")
             self._zapisz_nieznane(tekst)
             return ("Tego jeszcze nie wiem, a nie mam teraz dostępu do internetu "
                     "(albo internet nie odpowiedział). Możesz mnie nauczyć: "

@@ -14,7 +14,8 @@ Ty ─────────────────────────�
   3. logika          sylogizm z przesłanek     (silnik relacji)
   4. wiedza lokalna  baza_wiedzy.json + pamięć (JSON na dysku)
   5. intencje        naiwny Bayes uczony od zera na dane/intencje.json
-  6. internet        Wikipedia — tylko gdy nie wie (opcjonalnie)
+  6. internet        gdy nie wie: równolegle PL Wikipedia/Wikimedia/web,
+                     pobrane strony, ranking zdań, nauka języka z tekstów
   7. fallback        uczciwe „nie wiem" + jak go nauczyć
 ```
 
@@ -24,7 +25,7 @@ Ty ─────────────────────────�
 | Liczenie | `ile to 12*9?` · `15% z 200` · `pierwiastek z 144` | parser rekurencyjny (`kalkulator.py`) |
 | Logika | `wszyscy koty sa zwierzeta; mruczek jest kot; czy mruczek jest zwierzeta?` | przechodniość relacji (`logika.py`) |
 | Pamięć / nauka | `naucz się: … = …`, `zapamiętaj: reks jest pies` | `pamiec.json`, trwałe między uruchomieniami |
-| Internet | pytanie, którego nie zna | polska Wikipedia API, z degradacją do offline |
+| Internet | pytanie, którego nie zna | równoległe źródła PL (Wikipedia API, Wiktionary i siostrzane projekty Wikimedia, DuckDuckGo dla PWN/GOV/EDU), pobranie najlepszych stron i wybór zdania z odpowiedzią; cache + degradacja do offline |
 
 ## Wersja przeglądarkowa (najwygodniej)
 
@@ -66,19 +67,37 @@ z pełną odmianą = **4383 formy** mapowane na lemat (zmiękczenia: ksiazce→k
 epentezy: okien→okno, matek→matka; czas przeszły: robilem→robic). Na tej samej
 baterii: **ponad 95%** poprawnych lematów (reszta to homografy, np. „mysle”).
 
-Wiedza mieszka w **SQLite** (`mini_mozg/baza.py`, plik `dane/baza.db` — 291 KB;
-w repo trzymamy eksport `baza.db.gz` — 88 KB, odtwarza się sam przy starcie):
-- 93 wpisy faktów (177 wariantów pytań) z wyszukiwaniem FTS **po lematach** —
+Wiedza lokalna mieszka w **SQLite** (`mini_mozg/baza.py`, plik `dane/baza.db`;
+w repo trzymamy eksport `baza.db.gz`, który odtwarza się sam przy starcie):
+- 93 wpisy faktów (179 wariantów pytań) z wyszukiwaniem FTS **po lematach** —
   pytanie odmienione („która rzeka jest najdłuższą rzeką Polski?”) trafia;
-  w czacie widać to jako źródło „baza SQLite (lokalna)”,
-- słownik form (seed z leksykonu + formy nauczone z WWW),
-- zdania ze stron, których model się nauczył.
+  w czacie widać to jako źródło „baza SQLite (lokalna)”. To tylko mały rdzeń
+  offline — faktów ze świata **nie trzymamy wszystkich w pliku**,
+- słownik form (seed z leksykonu + formy przyjęte z WWW po progu dowodów),
+- zdania ze stron, których model się nauczył, oraz statystyki języka:
+  częstości form, bigramy lematów i kandydatury forma→lemat.
 
-Nauka z **dowolnych stron** (nie tylko Wikipedii), wyłącznie stdlib:
-- `naucz się ze strony https://…` — pobiera stronę, wycina tekst z HTML,
-  zapisuje zdania i wyłuskuje nowe formy słów do słownika,
-- `poszukaj: <pytanie>` — DuckDuckGo (fallback: Wikipedia), wynik zapamiętuje,
-- nieznane pytanie faktyczne: Wikipedia → web → zapis do bazy na następny raz.
+Szybki retrieval zamiast sztywnych faktów (`mini_mozg/internet.py`):
+- brak wiedzy lokalnej → **równoległe** zapytania do polskiej Wikipedii (API
+  z ekstraktami), Polskiego Wiktionary, Wikibooks/Wikisource/Wikivoyage/
+  Wikinews/Wikikcytat/Wikiversity oraz DuckDuckGo (m.in. PWN, GOV, EDU);
+  wyniki są deduplikowane i rankingowane (trafność tytułu/opisu + zaufanie
+  do domeny), a wyszukiwania i strony trafiają do cache TTL,
+- najlepsze strony są pobierane równolegle, a odpowiedź wybiera zdanie
+  najlepiej pokrywające pytanie (lematy; przy pytaniach ilościowych bonus
+  za liczbę+jedenostkę) — np. „Jaką długość ma Manhattan?” jest znajdowana
+  w internecie, nie zaszyta w `baza_wiedzy.json`,
+- ranking zdań może wykonać binarka Rust/Rayon (`rust_akcelerator.py`);
+  bez niej działa równoważny fallback w Pythonie,
+- `naucz się ze strony https://…` — pobiera stronę, zapisuje zdania,
+  obserwuje formy/bigramy i proponuje korekty lematów; forma wchodzi do
+  słownika dopiero po progu dowodów (≥5 potwierdzeń, ≥70% zgodności
+  propozycji i ≥2 strony albo ≥15 potwierdzeń) — słownik nie uczy się
+  z jednego przypadkowego wystąpienia,
+- `naucz się języka: <temat>` — pobiera kilka stron o temacie i uczy się
+  z ich zdań; `statystyki języka` pokazuje obserwacje i kandydatów,
+- `poszukaj: <pytanie>` oraz nieznane pytanie faktyczne używają tego samego
+  providera i zapisują stronę/fakt ze źródłem URL na następny raz.
 Offline wszystko degraduje się do uczciwego „nie wiem”.
 
 Skala uczciwie: modele 3–4 GB trenowano na bilionach tokenów z całego
@@ -87,7 +106,7 @@ internetu — ręczny leksykon tego nie zastąpi, a takiego modelu nie da się
 słownik + nauka w czasie działania; na własnej maszynie można go łączyć
 z małym modelem GGUF (llama.cpp) jako osobnym „mózgiem” — to osobny krok.
 
-Budowa bazy od zera: `python3 buduj_baze.py`. Testy: **40/40**.
+Budowa bazy od zera: `python3 buduj_baze.py`. Testy: **57/57**.
 Porównanie Bayes vs sieć po zmianie lematów: test 0,64 / 0,68 (było 0,64 / 0,64).
 
 ## Samodoskonalenie: autoocena → poprawka → walidacja → akceptacja/odrzucenie
@@ -111,7 +130,7 @@ treningiem → zachowaj tylko, jeśli pomaga. Komendy w czacie (też CLI
 
 Granica uczciwie: pętla poprawia tylko to, co da się zmierzyć na naszym
 zbiorze i słowniku. Wiedzy znikąd nie tworzy — przybywa jej z nauczania
-użytkownika i internetu (patrz wyżej). Testy: **47/47**.
+użytkownika i internetu (patrz wyżej). Testy: **57/57**.
 
 ## Telefon (przeglądarka)
 
@@ -171,8 +190,9 @@ Przykładowe pytania do spróbowania:
 * „Inteligencja" = Bayes na intencjach + reguły symboliczne. Nie rozumie
   swobodnego polskiego: odmiana w logice wymaga form kanonicznych
   (`mruczek jest kot`, nie `…jest kotem`), żeby relacje dało się łączyć.
-* Wiedza lokalna jest mała (8 faktów) — brakującą dobiera z Wikipedii
-  albo uczy się od użytkownika. Offline powie wprost, że nie wie.
+* Wiedza lokalna jest mała (rdzeń offline) — brakującą znajduje równolegle
+  w polskich źródłach/Wikimedia/web i uczy się z pobranych stron. Offline
+  powie wprost, że nie wie.
 * Brak sieci w sandboxie bywa twardy (dozwolone tylko wybrane hosty);
   model degraduje się do trybu offline zamiast się wywalić.
 * Generowanie swobodnych tekstów (jak LLM) świadomie pominięto — to byłby
@@ -180,16 +200,16 @@ Przykładowe pytania do spróbowania:
   siostrzanego projektu). Tu liczy się działająca pętla: rozumie → liczy →
   wnioskuje → pamięta → dopytuje internet.
 
-## Czym NIE jest trenowany (pytanie wprost)
+## Czym jest (i czym nie jest) trenowany
 
-Niczym z internetu. Zbiór treningowy to wyłącznie ręcznie pisane dane
-w `dane/` (115 fraz intencji, baza wiedzy) + reguły w `mini_mozg/jezyk.py`.
-Żadnych słowników internetowych (SGJP/plWordNet), żadnej encyklopedii
-jako danych treningowych, żadnego korpusu. Wikipedia jest używana tylko
-w runtime, gdy model nie zna odpowiedzi — to nie jest uczenie. Gdybyśmy
-chcieli większy zbiór, sensowną drogą jest lokalny dump polskiej
-Wikipedii / słownik SJP z jawną licencją — świadomie, z podaniem źródła,
-a nie „z internetu cokolwiek".
+W torze offline: ręcznie pisane dane w `dane/` (115 fraz intencji, baza
+wiedzy) + reguły/leksykon w `mini_mozg/jezyk.py` i `leksykon.py`.
+Dodatkowo — i to jest zmiana — model **uczy się w runtime z pobranych
+polskich tekstów**: zdania, częstości form, bigramy oraz kandydatury
+forma→lemat. Korekta językowa jest przyjmowana dopiero po progu dowodów
+(większość potwierdzeń + wiele wystąpień/stron), więc pojedyncza strona
+nie psuje słownika. To nie jest trening wag LLM na bilionach tokenów —
+to przyrostowa obserwacja języka i retrieval ze źródłem przy odpowiedzi.
 
 ## Warstwa językowa + Rust
 
@@ -201,21 +221,26 @@ odpowiada zegar, logika łączy formy odmienione (`kotem`/`koty`/`zwierzęciem`)
 Aktualne porównanie: Bayes test 64,0%, sieć test 64,0% (remis utrzymany
 na większym zbiorze).
 
-Crate Rust `rust/` przepisuje gorącą ścieżkę (Bayes + sieć, trening
-mini-batch liczony równolegle przez rayon, deterministyczny reduce):
+Crate Rust `rust/` obsługuje gorące ścieżki: Bayes + sieć (trening
+mini-batch liczony równolegle przez rayon, deterministyczny reduce) oraz
+**ranking zdań z internetu i statystyki korpusu** (tokeny/bigramy):
+Python wywołuje binarkę przez stdin/JSON (`mini_mozg/rust_akcelerator.py`),
+a gdy binarki nie ma (np. Render/sandbox), ranking robi równoważny kod
+w Pythonie:
 
 ```bash
 cargo run --release --manifest-path rust/Cargo.toml -- porownaj dane/intencje.json
 cargo run --release --manifest-path rust/Cargo.toml -- bench dane/intencje.json 20 30
+cargo run --release --manifest-path rust/Cargo.toml -- ranking - <<< '{"zapytanie":"Jaką długość ma Manhattan?","zdania":["Manhattan ma około 21,6 km długości."]}'
+cargo run --release --manifest-path rust/Cargo.toml -- korpus - <<< '{"teksty":["Kot śpi."]}'
 cargo test  --release --manifest-path rust/Cargo.toml
 ```
 
 Weryfikacja: GitHub Actions (workflow `minimozg-rust`) — sandbox dev nie
-ma toolchaina Rusta ani dostępu do crates.io. Pierwszy zielony run:
-https://github.com/peteraangelic-pixel/C_Rust/actions/runs/52224068696
-(testy jednostkowe + porównanie + oba benchy). Python zostaje jako glue
-(czat, kalkulator, logika, serwer), którego przepisywanie na Rusta nie
-przyspiesza niczego, co czuje użytkownik.
+ma toolchaina Rusta ani dostępu do crates.io. Weryfikacja korpusowej
+ścieżki jest w workflow `minimozg-rust`. Python zostaje jako cienkie glue
+sieciowo-bazowe (HTTP, SQLite, serwer); wąskie gardło internetu to sieć
+(równoległość + cache), a CPU (Bayes/sieć/ranking/korpus) liczy Rust+rayon.
 
 ### Benchmark Python vs Rust (ten sam runner CI, 2300 przykładów × 15 epok)
 
@@ -237,4 +262,6 @@ narzut rayon może zjadać zysk; liczby rosną z rozmiarem danych.
 1. Rozbudować `intencje.json` i bazę wiedzy; pamięć już działa jako „uczenie w locie".
 2. Forma kanoniczna → prosty lematyzator regułowy (końcówki rzeczowników).
 3. ~~Mała sieć neuronowa od zera~~ — DONE: embeddingi+MLP w `siec.py`, porównanie wyżej (remis z Bayesem na małym zbiorze) oraz tryb WWW w `serwer.py` + `web/`.
-4. Szerszy internet: wiele źródeł + cytowanie + zaufanie do źródła.
+4. ~~Szerszy internet: wiele źródeł + cytowanie + zaufanie do źródła~~ —
+   DONE: równoległe PL Wikipedia/Wikimedia/Wiktionary/DDG, pobieranie stron,
+   ranking zdań, cache i nauka języka z tekstów (kandydatury po progu dowodów).

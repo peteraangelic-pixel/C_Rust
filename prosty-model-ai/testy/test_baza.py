@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from mini_mozg import MiniMozg                  # noqa: E402
 from mini_mozg.baza import BazaDanych, zbuduj   # noqa: E402
+from mini_mozg.jezyk import lematyzuj            # noqa: E402
 
 DANE = Path(__file__).resolve().parent.parent / "dane"
 
@@ -53,6 +54,42 @@ class TestBaza(unittest.TestCase):
         self.assertIsNotNone(traf)
         self.assertIn("fotosyntez", traf[0].lower())
         self.assertEqual(traf[1], "https://przyklad.org/foto")
+
+    def test_jezyk_kandydaci_i_progi(self):
+        z1 = ["Zorbami biegają szybko po łące.",
+              "Zorbami piją wodę ze strumienia.",
+              "Zorbami śpią w cieniu wysokich drzew."]
+        st1 = self.baza.zapisz_strone("https://przyklad.org/z1", "Z", z1)
+        self.assertEqual(st1["zdania"], 3)
+        self.assertEqual(st1["formy"], 0)
+        stats1 = self.baza.statystyki_jezyka()
+        self.assertGreater(stats1["zaobserwowane_wystapienia"], 0)
+        self.assertGreater(stats1["unikalne_bigramy"], 0)
+        self.assertTrue(any(k["forma"] == "zorbami" and k["lemat"] == "zorb"
+                            and k["liczba"] == 3 and k["strony"] == 1
+                            for k in stats1["kandydaci"]), stats1)
+        z2 = ["O świcie zorbami wyszły na łąkę.",
+              "Wieczorem zorbami wróciły do swoich nor.",
+              "Dzieci obserwowały, jak zorbami jedzą trawę."]
+        st2 = self.baza.zapisz_strone("https://przyklad.org/z2", "Z2", z2)
+        self.assertEqual(st2["formy"], 1)
+        row = self.baza.conn.execute(
+            "SELECT lemat FROM forma WHERE forma='zorbami'").fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "zorb")
+        self.assertEqual(lematyzuj("zorbami"), "zorb")
+
+    def test_zapisane_formy_wracaja_po_restartcie(self):
+        self.baza.conn.execute(
+            "INSERT OR REPLACE INTO forma(forma, lemat) VALUES(?,?)",
+            ("krelpami", "krowa"))
+        self.baza.conn.commit()
+        self.baza.zamknij()
+        swieza = BazaDanych(DANE, sciezka=Path(self.tmp.name) / "b.db")
+        try:
+            self.assertEqual(lematyzuj("krelpami"), "krowa")
+        finally:
+            swieza.zamknij()
 
     def test_zbuduj_gz(self):
         kopia = Path(self.tmp.name) / "dane"

@@ -1,8 +1,11 @@
 //! CLI: minimozg-siec porownaj <intencje.json>
 //!             minimozg-siec prognozuj <intencje.json> "<tekst>"
 //!             minimozg-siec bench <intencje.json> [krotnosc] [epoki]
+//!             minimozg-siec ranking <plik.json|->   (JSON: zapytanie + zdania)
+//!             minimozg-siec korpus  <plik.json|->   (JSON: teksty)
 
-use minimozg_siec::{Bayes, Siec, dokladnosc, podziel};
+use minimozg_siec::{ranking_zadan, statystyki_korpusu, Bayes, Siec, dokladnosc, podziel};
+use std::io::Read;
 use std::time::Instant;
 
 fn wczytaj(sciezka: &str) -> Vec<(String, String)> {
@@ -25,6 +28,85 @@ fn wczytaj(sciezka: &str) -> Vec<(String, String)> {
     wynik
 }
 
+fn wczytaj_json(sciezka: &str) -> serde_json::Value {
+    let tekst = if sciezka == "-" {
+        let mut bufor = String::new();
+        std::io::stdin()
+            .read_to_string(&mut bufor)
+            .unwrap_or_else(|e| panic!("nie mozna wczytac stdin: {e}"));
+        bufor
+    } else {
+        std::fs::read_to_string(sciezka)
+            .unwrap_or_else(|e| panic!("nie mozna wczytac {sciezka}: {e}"))
+    };
+    serde_json::from_str(&tekst)
+        .unwrap_or_else(|e| panic!("zly JSON w {sciezka}: {e}"))
+}
+
+fn tekst_z(wartosc: &serde_json::Value, klucz: &str) -> String {
+    wartosc
+        .get(klucz)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("")
+        .to_string()
+}
+
+fn lista_stringow(wartosc: &serde_json::Value, klucz: &str) -> Vec<String> {
+    wartosc
+        .get(klucz)
+        .and_then(serde_json::Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn liczba_json(x: f64) -> serde_json::Value {
+    serde_json::Number::from_f64(x)
+        .map(serde_json::Value::Number)
+        .unwrap_or(serde_json::Value::Null)
+}
+
+fn uruchom_ranking(sciezka: &str) {
+    let wartosc = wczytaj_json(sciezka);
+    let zapytanie = tekst_z(&wartosc, "zapytanie");
+    let zdania = lista_stringow(&wartosc, "zdania");
+    let ranking = ranking_zadan(&zapytanie, &zdania);
+    let mut arr = Vec::new();
+    for w in ranking {
+        let mut obj = serde_json::Map::new();
+        obj.insert("indeks".to_string(), serde_json::Value::from(w.indeks as u64));
+        obj.insert("punkty".to_string(), liczba_json(w.punkty));
+        obj.insert(
+            "pokrycie".to_string(),
+            serde_json::Value::from(w.pokrycie as u64),
+        );
+        obj.insert("tekst".to_string(), serde_json::Value::String(w.tekst));
+        arr.push(serde_json::Value::Object(obj));
+    }
+    println!("{}", serde_json::Value::Array(arr));
+}
+
+fn uruchom_korpus(sciezka: &str) {
+    let wartosc = wczytaj_json(sciezka);
+    let teksty = lista_stringow(&wartosc, "teksty");
+    let st = statystyki_korpusu(&teksty);
+    let mut tokeny = serde_json::Map::new();
+    for (tok, n) in &st.tokeny {
+        tokeny.insert(tok.clone(), serde_json::Value::from(*n as u64));
+    }
+    let mut bigramy = serde_json::Map::new();
+    for ((a, b), n) in &st.bigramy {
+        bigramy.insert(format!("{a} {b}"), serde_json::Value::from(*n as u64));
+    }
+    let mut obj = serde_json::Map::new();
+    obj.insert("tokeny".to_string(), serde_json::Value::Object(tokeny));
+    obj.insert("bigramy".to_string(), serde_json::Value::Object(bigramy));
+    println!("{}", serde_json::Value::Object(obj));
+}
+
 fn klasy_z(przyklady: &[(String, String)]) -> Vec<String> {
     let mut klasy: Vec<String> = przyklady.iter().map(|(_, k)| k.clone()).collect();
     klasy.sort();
@@ -35,6 +117,14 @@ fn klasy_z(przyklady: &[(String, String)]) -> Vec<String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let tryb = args.first().map(|s| s.as_str()).unwrap_or("porownaj");
+    if tryb == "ranking" {
+        uruchom_ranking(args.get(1).map(|s| s.as_str()).unwrap_or("-"));
+        return;
+    }
+    if tryb == "korpus" {
+        uruchom_korpus(args.get(1).map(|s| s.as_str()).unwrap_or("-"));
+        return;
+    }
     let plik = args
         .get(1)
         .map(|s| s.as_str())
@@ -122,7 +212,7 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("uzycie: minimozg-siec <porownaj|prognozuj|bench> <intencje.json> [tekst]");
+            eprintln!("uzycie: minimozg-siec <porownaj|prognozuj|bench> <intencje.json> [tekst] | ranking|korpus <plik.json|->");
             std::process::exit(2);
         }
     }

@@ -85,12 +85,58 @@ class TestRozmowaIModel(unittest.TestCase):
 
     def test_pytanie_faktyczne_z_ogonkiem(self):
         # regresja: 'Jaką...' (z ogonkiem) nie może wpaść w intencję 'jak się masz'
-        r = self.m.odpowiedz("Jaką długość ma Manhattan?")
-        self.assertIn("21,6", r)
-        self.assertNotIn("A Ty jak się masz", r)
         r2 = self.m.odpowiedz("Jaką długość ma rzeka Wisła?")
         self.assertIn("Wisła", r2)
         self.assertNotIn("A Ty jak się masz", r2)
+
+    def _fake_manhattan(self, pytanie):
+        return {
+            "odpowiedz": "Manhattan ma około 21,6 km długości i około 3,7 km szerokości.",
+            "url": "https://pl.wikipedia.org/wiki/Manhattan",
+            "tytul": "Manhattan", "zrodlo": "Polska Wikipedia",
+            "pewnosc": 0.95, "wyniki": [],
+            "strony": [{
+                "url": "https://pl.wikipedia.org/wiki/Manhattan",
+                "tytul": "Manhattan",
+                "zdania": [
+                    "Manhattan ma około 21,6 km długości i około 3,7 km szerokości.",
+                    "Manhattan jest jedną z dzielnic Nowego Jorku.",
+                ],
+            }],
+        }
+
+    def test_manhattan_znajduje_w_internecie(self):
+        # fakt NIE jest zaszyty w pliku: odpowiedź przychodzi z providera
+        tmp = Path(self._tmp.name)
+        m = MiniMozg(pamiec_path=tmp / "p-manhattan.json",
+                     sciezka_bazy=tmp / "manhattan.db",
+                     dostep_do_internetu=False,
+                     odpowiedz_z_internetu=self._fake_manhattan)
+        try:
+            r = m.odpowiedz("Jaką długość ma Manhattan?")
+            self.assertIn("21,6", r)
+            self.assertNotIn("A Ty jak się masz", r)
+            self.assertIn("internet", m.ostatnie_zrodlo)
+            self.assertGreater(
+                m.statystyki_jezyka()["zaobserwowane_wystapienia"], 0)
+        finally:
+            if m.baza_danych:
+                m.baza_danych.zamknij()
+
+    def test_naucz_sie_jezyka_z_internetu(self):
+        tmp = Path(self._tmp.name)
+        m = MiniMozg(pamiec_path=tmp / "p-jezyk.json",
+                     sciezka_bazy=tmp / "jezyk.db",
+                     dostep_do_internetu=False,
+                     odpowiedz_z_internetu=self._fake_manhattan)
+        try:
+            r = m.odpowiedz("naucz się języka: Manhattan")
+            self.assertIn("Przeczytałem", r)
+            self.assertGreater(
+                m.statystyki_jezyka()["zaobserwowane_wystapienia"], 0)
+        finally:
+            if m.baza_danych:
+                m.baza_danych.zamknij()
 
     def test_jak_sie_masz_nie_trafia_w_fakty(self):
         # regresja: 'jak się masz?' nie może zwrócić losowego faktu z FTS
@@ -111,9 +157,14 @@ class TestRozmowaIModel(unittest.TestCase):
         self.assertIn("Oslo", r)
 
     def test_internet_gdy_nie_wie(self):
-        m = MiniMozg(pamiec_path=Path(self._tmp.name) / "p2.json",
+        tmp = Path(self._tmp.name)
+        m = MiniMozg(pamiec_path=tmp / "p2.json", sciezka_bazy=tmp / "mock.db",
                      szukaj=lambda temat: "Reykjavik jest stolicą Islandii (mock).")
-        self.assertIn("Wikipedia", m.odpowiedz("jaka jest stolica Islandii?"))
+        try:
+            self.assertIn("Wikipedia", m.odpowiedz("jaka jest stolica Islandii?"))
+        finally:
+            if m.baza_danych:
+                m.baza_danych.zamknij()
 
 
 class _FakeOdp:
