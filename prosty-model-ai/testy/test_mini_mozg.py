@@ -92,6 +92,13 @@ class TestRozmowaIModel(unittest.TestCase):
         self.assertIn("Wisła", r2)
         self.assertNotIn("A Ty jak się masz", r2)
 
+    def test_jak_sie_masz_nie_trafia_w_fakty(self):
+        # regresja: 'jak się masz?' nie może zwrócić losowego faktu z FTS
+        r = self.m.odpowiedz("jak się masz?")
+        self.assertNotIn("Tydzień ma 7 dni", r)
+        self.assertIn("intencja", self.m.ostatnie_zrodlo)
+        self.assertIn("7 dni", self.m.odpowiedz("ile dni ma tydzień?"))
+
     def test_nie_wiem_offline_podpowiada_nauczenie(self):
         r = self.m.odpowiedz("jaka jest stolica Islandii?")
         self.assertIn("jeszcze nie wiem", r)

@@ -31,7 +31,7 @@ from .leksykon import FORMY
 # słowa pytające/funkcyjne, które nie niosą treści przy dopasowaniu faktów
 _STOP = {
     "jak", "jaka", "jaki", "jakie", "kto", "co", "gdzie", "kiedy", "dlaczego",
-    "ile", "czy", "czym", "jest", "sa", "byc", "to", "ten", "ta", "te", "tamten", "ktory",
+    "ile", "czy", "czym", "jest", "sa", "byc", "miec", "to", "ten", "ta", "te", "tamten", "ktory",
     "sie", "w", "z", "na", "do", "i", "a", "albo", "lub", "ze", "ze", "po",
     "od", "przy", "dla", "przez", "o", "u", "za", "nad", "pod", "miedzy",
     "nazywana", "nazywany", "nazywa", "zwana", "zwany",
@@ -159,9 +159,23 @@ class BazaDanych:
             pok = sum(1 for t in terminy if t in ple.split())
             if pok > najlepszy:
                 najlepszy, wynik = pok, odpowiedz
-        # próg: min. 2 trafione terminy treści, albo jedyny termin pytania
-        if wynik and (najlepszy >= 2 or (najlepszy == 1 and len(terminy) == 1)):
+        # próg: min. 2 trafione terminy treści; pojedynczy termin tylko gdy
+        # jest specyficzny (rzadki w bazie) — inaczej dopasuje wszystko
+        if not wynik:
+            return None
+        if najlepszy >= 2:
             return wynik
+        if najlepszy == 1 and len(terminy) == 1:
+            try:
+                ile = self.conn.execute(
+                    "SELECT COUNT(*) FROM fakt_fts WHERE fakt_fts MATCH ?",
+                    ('"%s"' % terminy[0],)).fetchone()[0]
+                razem = self.conn.execute(
+                    "SELECT COUNT(*) FROM fakt").fetchone()[0]
+            except sqlite3.Error:
+                return None
+            if ile <= max(3, razem // 10):
+                return wynik
         return None
 
     # ------------------------------------------------- nauka ze stron WWW
@@ -216,8 +230,21 @@ class BazaDanych:
                 url = self.conn.execute(
                     "SELECT url FROM zdanie WHERE id=?", (rowid,)).fetchone()
                 najlepszy, wynik = pok, (zdanie, url[0] if url else "")
-        if wynik and (najlepszy >= 2 or (najlepszy == 1 and len(terminy) == 1)):
+        if not wynik:
+            return None
+        if najlepszy >= 2:
             return wynik
+        if najlepszy == 1 and len(terminy) == 1:
+            try:
+                ile = self.conn.execute(
+                    "SELECT COUNT(*) FROM zdanie_fts WHERE zdanie_fts MATCH ?",
+                    ('"%s"' % terminy[0],)).fetchone()[0]
+                razem = self.conn.execute(
+                    "SELECT COUNT(*) FROM zdanie").fetchone()[0]
+            except sqlite3.Error:
+                return None
+            if ile <= max(3, razem // 10):
+                return wynik
         return None
 
     # ------------------------------------------------------------ stan
