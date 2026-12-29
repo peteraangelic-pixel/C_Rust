@@ -156,6 +156,29 @@ def lematyzuj(token: str, _gleb: int = 0) -> str:
     return token
 
 
+# Zdania-szablony utrzymaniowe z Wikipedii i stron wiki (nie niosą wiedzy,
+# a ranking retrieval lubi je wybierać, bo zawierają słowa „artykułu/dyskusji”).
+_WZORCE_METATEKSTOWE = (
+    "dokladniejsze informacje o tym, co nalezy poprawic",
+    "co nalezy poprawic",
+    "znajduja sie w dyskusji",
+    "w dyskusji tego artykulu",
+    "w dyskusji artykulu",
+    "pomoz w poprawie",
+    "ten artykul wymaga",
+    "artykul wymaga poprawy",
+    "gorace tematy",
+    "[edytuj]",
+    "edytuj sekcje",
+)
+
+
+def czy_metazdanie(tekst: str) -> bool:
+    """True dla zdań-szablonów (bannerów utrzymaniowych), nie dla treści."""
+    low = normalizuj(tekst)
+    return any(w in low for w in _WZORCE_METATEKSTOWE)
+
+
 def tokeny(tekst: str) -> list:
     return re.findall(r"[a-z0-9]+", normalizuj(tekst))
 

@@ -26,7 +26,7 @@ import threading
 from collections import Counter
 from pathlib import Path
 
-from .jezyk import WYJATKI, lematyzuj, normalizuj, tokeny, tokeny_lemat
+from .jezyk import WYJATKI, czy_metazdanie, lematyzuj, normalizuj, tokeny, tokeny_lemat
 from .leksykon import FORMY
 
 # słowa pytające/funkcyjne, które nie niosą treści przy dopasowaniu faktów
@@ -225,7 +225,7 @@ class BazaDanych:
 
         for zdanie_raw in zdania or []:
             zdanie = str(zdanie_raw).strip()
-            if len(zdanie) < 25:
+            if len(zdanie) < 25 or czy_metazdanie(zdanie):
                 continue
             kursor = self.conn.execute(
                 "INSERT OR IGNORE INTO zdanie(tekst, url) VALUES(?,?)", (zdanie, url))
@@ -336,6 +336,8 @@ class BazaDanych:
             return None
         najlepszy, wynik = 0, None
         for rowid, zdanie, ple in kandydaci:
+            if czy_metazdanie(zdanie):
+                continue
             pok = sum(1 for t in terminy if t in ple.split())
             if pok > najlepszy:
                 url = self.conn.execute(

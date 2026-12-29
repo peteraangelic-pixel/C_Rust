@@ -22,7 +22,7 @@ from . import kalkulator, logika
 from . import internet as modul_internetu
 from . import samodoskonalenie
 from .baza import BazaDanych
-from .jezyk import tokeny
+from .jezyk import tokeny, tokeny_lemat
 from .model import NaiwnyBayes, normalizuj
 from .siec import SiecIntencji
 from .wiedza import Pamiec, pobierz_z_wikipedii, temat_z_pytania
@@ -76,7 +76,7 @@ def _probuj_czas(tekst: str):
             f"{teraz.year} r., godzina {teraz:%H:%M}.")
 
 
-_PYTANIE_FAKTYCZNE = ("jaka", "jaki", "jakie", "kto", "gdzie", "kiedy", "co", "czym", "dlaczego", "czy")
+_PYTANIE_FAKTYCZNE = ("jaka", "jaki", "jakie", "kto", "gdzie", "kiedy", "co", "czym", "dlaczego", "czy", "ile")
 
 
 class MiniMozg:
@@ -315,6 +315,27 @@ class MiniMozg:
                 f"• najczęstsze formy: {formy}\n"
                 f"• kandydaci: {kandydaci}")
 
+    def _probuj_pytanie_o_zrodla(self, tekst: str):
+        """'Ile znasz encyklopedii?' — pytanie o własne źródła, nie żart."""
+        low = normalizuj(tekst)
+        o_encyklopediach = ("encykloped" in low and any(
+            w in low for w in ("ile znasz", "jakie znasz", "jakich znasz",
+                               "ile masz", "wymien", "list")))
+        o_zrodlach = any(w in low for w in (
+            "skad bierzesz wiedze", "skad czerpiesz", "jakie masz zrodla",
+            "jakie zrodla znasz", "z jakich zrodel", "jakie zrodla wiedzy"))
+        if not (o_encyklopediach or o_zrodlach):
+            return None
+        nazwy = ["Polska Wikipedia"] + [
+            n for n, _h, _w in modul_internetu.ZRODLA_WIKIMEDIA
+        ]
+        lista = ", ".join(nazwy)
+        return (f"Znam i pytam na żywo {len(nazwy)} polskich projektów "
+                f"encyklopedycznych/słownikowych: {lista}. Poza nimi "
+                "przeszukuję też web (DuckDuckGo), więc trafię m.in. na PWN, "
+                "GOV i EDU. Nie trzymam tych treści w pliku — gdy nie wiem, "
+                "pobieram stronę teraz i cytuję jej adres jako źródło.")
+
     def _probuj_internetowa_nauka(self, tekst: str):
         t = tekst.strip()
         low = normalizuj(t)
@@ -362,7 +383,28 @@ class MiniMozg:
                     f"Kandydaci lematów: {kandydaci}. Źródło: "
                     f"{wynik.get('url') or wynik.get('zrodlo', 'web')}.")
 
-        m = re.match(r"(?i)(?:poszukaj|szukaj|znajdz|sprawdz)"
+        m_art = re.match(
+            r"(?i)(?:czy\s+możesz\s+(?:wejść|wejsc)\s+na\s+wikipedię\s+i\s+)?"
+            r"(?:znajdź|znajdz)\s+artykuł\s+o\s+(.+)$", t.strip())
+        if not m_art:
+            m_art = re.match(
+                r"(?i)czy\s+możesz\s+(?:wejść|wejsc)\s+na\s+wikipedię"
+                r"(?:\s+i\s+znaleźć)?(?:\s+artykuł)?\s+o\s+(.+)$", t.strip())
+        if m_art:
+            # temat sprowadzamy do lematów: 'o komputerach' -> 'komputer'
+            temat = " ".join(tokeny_lemat(m_art.group(1))) or m_art.group(1).strip(" ?")
+            if not self._ma_wlasny_dostep_internetu():
+                return "Mam wyłączony dostęp do internetu, więc nie mogę wejść na Wikipedię."
+            wynik = self._pytaj_o_internet(temat)
+            if not wynik or not str(wynik.get("odpowiedz", "")).strip():
+                return "Nie znalazłem artykułu (albo nie mam połączenia z internetem)."
+            self._ucz_z_internetu(temat, wynik)
+            tytul = str(wynik.get("tytul") or temat)
+            return (f"Znalazłem artykuł „{tytul}”: "
+                    f"{str(wynik['odpowiedz']).strip()} "
+                    f"(źródło: {wynik.get('url') or wynik.get('zrodlo', 'web')})")
+
+        m = re.match(r"(?i)(?:poszukaj|szukaj|znajd[zź]|sprawdz|sprawdź)"
                      r"(?:\s+w\s+(?:internecie|sieci))?\s*:?\s+(.+)$", t)
         if m:
             pytanie = m.group(1).strip(" ?")
@@ -438,6 +480,11 @@ class MiniMozg:
         r = self._probuj_statystyki_jezyka(tekst)
         if r:
             self.ostatnie_zrodlo = "internet (statystyki języka)"
+            return r
+        # 1e) pytanie o własne źródła wiedzy („ile znasz encyklopedii?”)
+        r = self._probuj_pytanie_o_zrodla(tekst)
+        if r:
+            self.ostatnie_zrodlo = "pamięć (o sobie)"
             return r
         # 2) kalkulator
         r = self._probuj_liczyc(tekst)

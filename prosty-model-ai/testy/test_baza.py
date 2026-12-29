@@ -91,6 +91,17 @@ class TestBaza(unittest.TestCase):
         finally:
             swieza.zamknij()
 
+    def test_metazdania_nie_trafiaja_do_bazy(self):
+        st = self.baza.zapisz_strone(
+            "https://przyklad.org/meta", "Meta",
+            ["Dokładniejsze informacje o tym, co należy poprawić, być może "
+             "znajdują się w dyskusji tego artykułu.",
+             "Fotosynteza to proces, w którym rośliny wytwarzają tlen."])
+        self.assertEqual(st["zdania"], 1)
+        traf = self.baza.szukaj_w_zdaniach("co to jest fotosynteza?")
+        self.assertIsNotNone(traf)
+        self.assertNotIn("dyskusji", traf[0])
+
     def test_zbuduj_gz(self):
         kopia = Path(self.tmp.name) / "dane"
         kopia.mkdir()

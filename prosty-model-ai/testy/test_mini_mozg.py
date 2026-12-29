@@ -123,6 +123,52 @@ class TestRozmowaIModel(unittest.TestCase):
             if m.baza_danych:
                 m.baza_danych.zamknij()
 
+    def test_ile_znasz_encyklopedii_nie_jest_zartem(self):
+        r = self.m.odpowiedz("Ile znasz polskich encyklopedii w internecie?")
+        self.assertIn("Wikipedi", r)
+        self.assertIn("Wiktionary", r)
+        self.assertNotIn("wirusa", r)
+        self.assertNotIn("lekarza", r)
+
+    def test_znajdz_artykl_o_komputerach(self):
+        zapytania = []
+
+        def fake(q):
+            zapytania.append(q)
+            return {
+                "odpowiedz": "Komputer to maszyna służąca do przetwarzania informacji.",
+                "url": "https://pl.wikipedia.org/wiki/Komputer",
+                "tytul": "Komputer", "zrodlo": "Polska Wikipedia",
+                "pewnosc": 0.95, "wyniki": [],
+                "strony": [{
+                    "url": "https://pl.wikipedia.org/wiki/Komputer",
+                    "tytul": "Komputer",
+                    "zdania": [
+                        "Komputer to maszyna służąca do przetwarzania informacji.",
+                        "Dokładniejsze informacje o tym, co należy poprawić, "
+                        "być może znajdują się w dyskusji tego artykułu.",
+                    ],
+                }],
+            }
+
+        tmp = Path(self._tmp.name)
+        m = MiniMozg(pamiec_path=tmp / "p-art.json",
+                     sciezka_bazy=tmp / "art.db",
+                     dostep_do_internetu=False,
+                     odpowiedz_z_internetu=fake)
+        try:
+            r = m.odpowiedz("Czy możesz wejść na Wikipedię i znaleźć artykuł o komputerach?")
+            self.assertEqual(zapytania, ["komputer"])
+            self.assertIn("Komputer", r)
+            self.assertIn("pl.wikipedia.org/wiki/Komputer", r)
+            self.assertNotIn("dyskusji tego artykułu", r)
+            # metazdanie ze strony nie zostało zapisane jako „wiedza”
+            traf = m.baza_danych.szukaj_w_zdaniach("dyskusji artykułu komputer")
+            self.assertTrue(traf is None or "dyskusji" not in traf[0], traf)
+        finally:
+            if m.baza_danych:
+                m.baza_danych.zamknij()
+
     def test_naucz_sie_jezyka_z_internetu(self):
         tmp = Path(self._tmp.name)
         m = MiniMozg(pamiec_path=tmp / "p-jezyk.json",

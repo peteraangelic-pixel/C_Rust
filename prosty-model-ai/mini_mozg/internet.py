@@ -37,7 +37,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
 
-from .jezyk import tokeny, tokeny_lemat
+from .jezyk import czy_metazdanie, tokeny, tokeny_lemat
 
 _UA = {
     "User-Agent": "Mozilla/5.0 (compatible; MiniMozg/1.0; +https://github.com/peteraangelic-pixel/C_Rust)",
@@ -232,7 +232,7 @@ def _zdania_z_tekstu(tekst: str, maks=180):
     for cz in czesci:
         cz = cz.strip()
         klucz = cz.lower()
-        if 25 <= len(cz) <= 400 and klucz not in widziane:
+        if 25 <= len(cz) <= 400 and klucz not in widziane and not czy_metazdanie(cz):
             if cz.lower().startswith(("zobacz też", "menu", "nawigacja",
                                        "polityka prywatności", "cookies")):
                 continue
@@ -559,7 +559,7 @@ def _ranking_zdan_python(zapytanie: str, zdania):
         terminy_set & _SLOWA_LICZBOWE)
     wyniki = []
     for i, zdanie in enumerate(zdania):
-        if len(zdanie) < 20:
+        if len(zdanie) < 20 or czy_metazdanie(zdanie):
             continue
         lematy = set(tokeny_lemat(zdanie))
         pokrycie = len(terminy_set & lematy)

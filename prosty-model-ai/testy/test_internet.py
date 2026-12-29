@@ -61,6 +61,17 @@ def opener_ddg(req, timeout=None):
     return FakeOdp(HTML_DDG)
 
 
+HTML_META = """<html><head><title>Komputer</title></head><body>
+<article>
+<p>Dokładniejsze informacje o tym, co należy poprawić, być może znajdują się w dyskusji tego artykułu.</p>
+<p>Komputer to maszyna służąca do przetwarzania informacji według programu.</p>
+</article></body></html>""".encode("utf-8")
+
+
+def opener_meta(req, timeout=None):
+    return FakeOdp(HTML_META)
+
+
 def opener_offline(req, timeout=None):
     raise urllib.error.URLError("brak sieci")
 
@@ -102,6 +113,13 @@ class TestInternet(unittest.TestCase):
         self.assertGreaterEqual(len(d["zdania"]), 2)
         self.assertNotIn("sekret", d["tekst"])       # script wycięty
         self.assertNotIn("color:red", d["tekst"])    # style wycięty
+
+    def test_pobierz_strone_odrzuca_metazdania(self):
+        wyczysc_cache()
+        d = pobierz_strone("https://example.org/meta", opener=opener_meta)
+        self.assertIsNotNone(d)
+        self.assertFalse(any("dyskusji tego artykułu" in z for z in d["zdania"]), d["zdania"])
+        self.assertTrue(any("Komputer to maszyna" in z for z in d["zdania"]), d["zdania"])
 
     def test_pobierz_offline_i_zly_url(self):
         self.assertIsNone(pobierz_strone("https://example.org/x", opener=opener_offline))

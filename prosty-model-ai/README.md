@@ -83,7 +83,8 @@ Szybki retrieval zamiast sztywnych faktów (`mini_mozg/internet.py`):
   Wikinews/Wikikcytat/Wikiversity oraz DuckDuckGo (m.in. PWN, GOV, EDU);
   wyniki są deduplikowane i rankingowane (trafność tytułu/opisu + zaufanie
   do domeny), a wyszukiwania i strony trafiają do cache TTL,
-- najlepsze strony są pobierane równolegle, a odpowiedź wybiera zdanie
+ - najlepsze strony są pobierane równolegle (zdania-szablony utrzymaniowe
+  Wikipedii, np. „…w dyskusji tego artykułu”, są odrzucane), a odpowiedź wybiera zdanie
   najlepiej pokrywające pytanie (lematy; przy pytaniach ilościowych bonus
   za liczbę+jedenostkę) — np. „Jaką długość ma Manhattan?” jest znajdowana
   w internecie, nie zaszyta w `baza_wiedzy.json`,
@@ -106,7 +107,7 @@ internetu — ręczny leksykon tego nie zastąpi, a takiego modelu nie da się
 słownik + nauka w czasie działania; na własnej maszynie można go łączyć
 z małym modelem GGUF (llama.cpp) jako osobnym „mózgiem” — to osobny krok.
 
-Budowa bazy od zera: `python3 buduj_baze.py`. Testy: **57/57**.
+Budowa bazy od zera: `python3 buduj_baze.py`. Testy: **61/61**.
 Porównanie Bayes vs sieć po zmianie lematów: test 0,64 / 0,68 (było 0,64 / 0,64).
 
 ## Samodoskonalenie: autoocena → poprawka → walidacja → akceptacja/odrzucenie
@@ -130,7 +131,7 @@ treningiem → zachowaj tylko, jeśli pomaga. Komendy w czacie (też CLI
 
 Granica uczciwie: pętla poprawia tylko to, co da się zmierzyć na naszym
 zbiorze i słowniku. Wiedzy znikąd nie tworzy — przybywa jej z nauczania
-użytkownika i internetu (patrz wyżej). Testy: **57/57**.
+użytkownika i internetu (patrz wyżej). Testy: **61/61**.
 
 ## Telefon (przeglądarka)
 
