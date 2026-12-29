@@ -22,6 +22,7 @@ from __future__ import annotations
 import gzip
 import json
 import sqlite3
+import threading
 from pathlib import Path
 
 from .jezyk import lematyzuj, normalizuj, tokeny, tokeny_lemat
@@ -64,12 +65,22 @@ class BazaDanych:
                 with gzip.open(gz, "rb") as zr, open(self.sciezka, "wb") as zap:
                     zap.write(zr.read())
         self.sciezka.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(str(self.sciezka))
+        self._lokalne = threading.local()
         self._tworz_tabele()
         if self.conn.execute("SELECT COUNT(*) FROM fakt").fetchone()[0] == 0:
             self._zasej()
 
     # ------------------------------------------------------------ budowa
+    @property
+    def conn(self):
+        """Połączenie SQLite per wątek (serwer WWW obsługuje wątki równolegle:
+        połączenie utworzone w jednym wątku nie może być użyte w innym)."""
+        polaczenie = getattr(self._lokalne, "conn", None)
+        if polaczenie is None:
+            polaczenie = sqlite3.connect(str(self.sciezka), timeout=30)
+            self._lokalne.conn = polaczenie
+        return polaczenie
+
     def _tworz_tabele(self):
         c = self.conn
         c.executescript(
@@ -212,7 +223,10 @@ class BazaDanych:
         }
 
     def zamknij(self):
-        self.conn.close()
+        polaczenie = getattr(self._lokalne, "conn", None)
+        if polaczenie is not None:
+            polaczenie.close()
+            self._lokalne.conn = None
 
 
 def zbuduj(katalog, zapisz_gz: bool = True) -> dict:

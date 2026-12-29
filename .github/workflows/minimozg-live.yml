@@ -60,6 +60,7 @@ jobs:
             tail -30 /tmp/tunel.log
             exit 1
           fi
+          for i in $(seq 1 30); do curl -sf "$URL/" >/dev/null && break; sleep 2; done
           echo "$URL" > /tmp/tunel-url.txt
           echo "MiniMozg zyje pod adresem: $URL" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=MiniMozgNaZywo::$URL"

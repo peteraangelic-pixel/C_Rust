@@ -36,6 +36,17 @@ function dodajWiadomosc(tekst, klasa, zrodlo) {
   return wrap;
 }
 
+async function pobierzJSON(resp) {
+  const tekst = await resp.text();
+  let dane;
+  try { dane = JSON.parse(tekst); } catch (e) {
+    throw new Error("serwer nie odpowiada (HTTP " + resp.status +
+      ") — możliwy chwilowy problem tunelu; odśwież stronę za chwilę");
+  }
+  if (!resp.ok) throw new Error(dane.blad || ("HTTP " + resp.status));
+  return dane;
+}
+
 async function wyslij(tekst) {
   if (!tekst.trim()) return;
   dodajWiadomosc(tekst, "uzytkownik", "");
@@ -48,8 +59,7 @@ async function wyslij(tekst) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ wiadomosc: tekst }),
     });
-    const dane = await resp.json();
-    if (!resp.ok) throw new Error(dane.blad || ("HTTP " + resp.status));
+    const dane = await pobierzJSON(resp);
     pisanie.querySelector(".dymek").classList.remove("pisze");
     pisanie.querySelector(".dymek").textContent = dane.odpowiedz;
     const z = document.createElement("div");
@@ -58,7 +68,7 @@ async function wyslij(tekst) {
       (dane.intencja ? " · intencja: " + dane.intencja + " (" + dane.pewnosc + ")" : "");
     pisanie.appendChild(z);
   } catch (e) {
-    pisanie.querySelector(".dymek").textContent = "Błąd połączenia z serwerem: " + e.message;
+    pisanie.querySelector(".dymek").textContent = "Nie mogę teraz połączyć się z serwerem. Odśwież stronę za chwilę i spróbuj ponownie. (" + e.message + ")";
   }
   czat.scrollTop = czat.scrollHeight;
   odswiezStan();
@@ -78,7 +88,7 @@ for (const p of PRZYKLADY) {
 async function odswiezStan() {
   try {
     const resp = await fetch("/api/stan");
-    const s = await resp.json();
+    const s = await pobierzJSON(resp);
     document.getElementById("stan-model").textContent = s.model;
     document.getElementById("stan-internet").textContent =
       s.internet ? "włączony (Wikipedia)" : "wyłączony (offline)";
@@ -105,8 +115,7 @@ document.getElementById("porownaj-btn").addEventListener("click", async (e) => {
   box.textContent = "Uczę oba modele na podziale train/test… (sieciowe backprop w czystym Pythonie, kilka sekund)";
   try {
     const resp = await fetch("/api/porownaj");
-    const d = await resp.json();
-    if (!resp.ok) throw new Error(d.blad || ("HTTP " + resp.status));
+    const d = await pobierzJSON(resp);
     let html = "<p>Zbiór: " + d.liczba_przykladow + " przykładów (train " + d.train +
       ", test " + d.test + "). Strata sieci: " + d.siec_strata + ".</p>";
     html += pasek("Bayes — zbiór uczący", d.bayes_train);

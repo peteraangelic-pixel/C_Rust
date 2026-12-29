@@ -57,9 +57,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/porownaj":
             global _POROWNANIE
             if _POROWNANIE is None:
-                with _lock:
-                    if _POROWNANIE is None:
-                        _POROWNANIE = modul_sieci.porownaj(_przyklady_intencji())
+                try:
+                    with _lock:
+                        if _POROWNANIE is None:
+                            _POROWNANIE = modul_sieci.porownaj(_przyklady_intencji())
+                except Exception as e:
+                    print(f"[serwer] błąd porównania: {e!r}", flush=True)
+                    return self._json({"blad": "błąd wewnętrzny serwera"}, 500)
             return self._json(_POROWNANIE)
         if self.path in _PLiki:
             nazwa, mime = _PLiki[self.path]
@@ -85,7 +89,11 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return self._json({"blad": "nieprawidłowy JSON"}, 400)
         with _lock:   # mózg ma stan (licznik wariantów, pamięć) — serializujemy
-            odp = MOZG.odpowiedz(wiadomosc)
+            try:
+                odp = MOZG.odpowiedz(wiadomosc)
+            except Exception as e:   # błąd mózgu NIE zrywa połączenia (tunel oddałby HTML)
+                print(f"[serwer] błąd mózgu: {e!r}", flush=True)
+                return self._json({"blad": "błąd wewnętrzny serwera"}, 500)
             wynik = {
                 "odpowiedz": odp,
                 "zrodlo": MOZG.ostatnie_zrodlo,

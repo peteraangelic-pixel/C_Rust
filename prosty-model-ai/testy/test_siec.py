@@ -84,6 +84,15 @@ class TestSerwerWWW(unittest.TestCase):
             self.assertIn("42", odp["odpowiedz"])
             self.assertEqual(odp["zrodlo"], "kalkulator")
 
+            # regresja: wątki żądań + SQLite (zapytaj) — "cześć" przechodzi przez bazę
+            zgloszenie2 = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/chat",
+                data=json.dumps({"wiadomosc": "cześć"}).encode(),
+                headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(zgloszenie2, timeout=10) as r:
+                odp2 = json.loads(r.read())
+            self.assertTrue(odp2["odpowiedz"])
+
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as r:
                 html = r.read().decode("utf-8")
             self.assertIn("MiniMózg", html)
