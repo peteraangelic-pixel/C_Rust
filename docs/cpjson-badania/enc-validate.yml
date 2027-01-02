@@ -1,0 +1,135 @@
+name: Encoder validation (enc1)
+
+# Validates deliverables/cpython-json-enc1.patch: builds the pinned CPython,
+# runs test_json on stock and on the patched encoder, diffs a deterministic
+# encoder fuzz dump byte-for-byte, and reports paired AB/BA dumps/loads
+# timings (stock vs enc) on the local corpora.  The push trigger on the PR
+# branch keeps this runnable by agents whose token cannot dispatch
+# workflows; workflow_dispatch stays available for manual runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "Paired benchmark rounds per corpus (odd is fine)"
+        default: "9"
+  push:
+    branches: [arena/6c353dcb-cpython-json]
+    paths:
+      - 'deliverables/cpython-json-enc1.patch'
+      - 'deliverables/enc_bench.py'
+      - 'deliverables/enc_fuzz.py'
+      - '.github/workflows/enc-validate.yml'
+      - 'scripts/make-local-corpora.py'
+
+permissions:
+  contents: read
+
+jobs:
+  enc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libssl-dev zlib1g-dev \
+            libffi-dev libbz2-dev liblzma-dev libsqlite3-dev uuid-dev
+
+      - name: Fetch pinned CPython
+        run: |
+          commit=e67114d12f1301e507ca75b86ab199cafaa92c41
+          mkdir -p work/cpython work/build-enc
+          cd work/cpython
+          git init -q
+          git remote add origin https://github.com/python/cpython.git
+          git fetch -q --depth 1 origin "$commit"
+          git checkout -q FETCH_HEAD
+          git rev-parse HEAD
+
+      - name: Build stock CPython
+        run: |
+          set -o pipefail
+          cd work/build-enc
+          ../cpython/configure --without-ensurepip CFLAGS="-march=x86-64-v3" > configure.log 2>&1
+          make -j"$(nproc)" > make.log 2>&1 || { tail -n 60 make.log; exit 1; }
+          ./python -VV
+          ./python -c 'import _json; print("_json=" + _json.__file__)'
+
+      - name: test_json (stock) and save stock _json.so
+        run: |
+          set -o pipefail
+          cd work/build-enc
+          ./python -m test test_json 2>&1 | tail -n 5
+          so=$(./python -c 'import _json; print(_json.__file__)')
+          echo "JSON_SO=$so" >> "$GITHUB_ENV"
+          cp "$so" "$GITHUB_WORKSPACE/_json-stock.so"
+
+      - name: Apply enc1 patch and rebuild
+        run: |
+          set -o pipefail
+          cd work/cpython
+          git apply "$GITHUB_WORKSPACE/deliverables/cpython-json-enc1.patch"
+          git diff --stat
+          cd ../build-enc
+          make -j"$(nproc)" > make-enc.log 2>&1 || { tail -n 60 make-enc.log; exit 1; }
+          so=$(./python -c 'import _json; print(_json.__file__)')
+          cp "$so" "$GITHUB_WORKSPACE/_json-enc.so"
+          ./python -VV
+
+      - name: test_json (enc)
+        run: |
+          set -o pipefail
+          cd work/build-enc
+          ./python -m test test_json 2>&1 | tail -n 5
+
+      - name: Differential encoder fuzz (stock vs enc)
+        run: |
+          cd work/build-enc
+          cp "$GITHUB_WORKSPACE/_json-stock.so" "$JSON_SO"
+          ./python -B "$GITHUB_WORKSPACE/deliverables/enc_fuzz.py" > "$GITHUB_WORKSPACE/fuzz-stock.txt"
+          cp "$GITHUB_WORKSPACE/_json-enc.so" "$JSON_SO"
+          ./python -B "$GITHUB_WORKSPACE/deliverables/enc_fuzz.py" > "$GITHUB_WORKSPACE/fuzz-enc.txt"
+          diff "$GITHUB_WORKSPACE/fuzz-stock.txt" "$GITHUB_WORKSPACE/fuzz-enc.txt"
+          echo "FUZZ_MATCH $(cat "$GITHUB_WORKSPACE/fuzz-enc.txt")"
+
+      - name: Paired bench (stock vs enc)
+        env:
+          ROUNDS: ${{ inputs.rounds || '9' }}
+        run: |
+          set -o pipefail
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/make-local-corpora.py work/corpora
+          echo "## dumps (paired AB/BA, ${ROUNDS} rounds)" >> "$GITHUB_STEP_SUMMARY"
+          python3 deliverables/enc_bench.py \
+            --python "$GITHUB_WORKSPACE/work/build-enc/python" \
+            --target-so "$JSON_SO" \
+            --corpora work/corpora --rounds "$ROUNDS" --mode dumps \
+            stock="$GITHUB_WORKSPACE/_json-stock.so" \
+            enc="$GITHUB_WORKSPACE/_json-enc.so" \
+            | tee work/enc-bench-dumps.txt
+          echo "## loads sanity (encoder patch must be ~neutral)" >> "$GITHUB_STEP_SUMMARY"
+          python3 deliverables/enc_bench.py \
+            --python "$GITHUB_WORKSPACE/work/build-enc/python" \
+            --target-so "$JSON_SO" \
+            --corpora work/corpora --rounds "$ROUNDS" --mode loads \
+            stock="$GITHUB_WORKSPACE/_json-stock.so" \
+            enc="$GITHUB_WORKSPACE/_json-enc.so" \
+            | tee work/enc-bench-loads.txt
+          cat work/enc-bench-dumps.txt work/enc-bench-loads.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: enc-validation-${{ github.run_number }}
+          path: |
+            work/enc-bench-dumps.txt
+            work/enc-bench-loads.txt
+            fuzz-stock.txt
+            fuzz-enc.txt
+          if-no-files-found: warn

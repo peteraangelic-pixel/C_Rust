@@ -1,0 +1,20 @@
+=== correctness fuzz (scanner vs scalar) ===
+scanner fuzz: ok (0 mismatches)
+=== scanner: single long value 256KiB ===
+long_ascii              scalar=1.7GB/s  sse2_16=18.8GB/s  sse2x4_64=20.7GB/s  avx2_32=37.4GB/s  hybrid256=37.3GB/s  sse1st+avx2=37.4GB/s
+long_latin1             scalar=1.7GB/s  sse2_16=20.8GB/s  sse2x4_64=20.7GB/s  avx2_32=37.3GB/s  hybrid256=37.2GB/s  sse1st+avx2=37.2GB/s
+escape_every_1024       scalar=399.0GB/s  sse2_16=2978.9GB/s  sse2x4_64=3360.8GB/s  avx2_32=4854.5GB/s  hybrid256=4854.5GB/s  sse1st+avx2=3971.9GB/s
+escape_every_64         scalar=3404.5GB/s  sse2_16=7943.8GB/s  sse2x4_64=7943.8GB/s  avx2_32=8192.0GB/s  hybrid256=8192.0GB/s  sse1st+avx2=7943.8GB/s
+=== scanner: per-value in documents ===
+short8B_values          scalar=3.99ns/str  sse2_16=1.83ns/str  sse2x4_64=3.54ns/str  avx2_32=2.43ns/str  hybrid256=2.43ns/str  sse1st+avx2=1.88ns/str
+medium40B_values        scalar=8.20ns/str  sse2_16=2.02ns/str  sse2x4_64=3.56ns/str  avx2_32=2.61ns/str  hybrid256=2.62ns/str  sse1st+avx2=2.15ns/str
+long4000B_values        scalar=351.21ns/str  sse2_16=31.18ns/str  sse2x4_64=31.50ns/str  avx2_32=19.09ns/str  hybrid256=19.02ns/str  sse1st+avx2=18.89ns/str
+=== encoder correctness ===
+encoder fuzz: ok (0 mismatches, 20000 buffers)
+=== encoder: ensure_ascii UCS1, 256KiB ===
+pure_ascii                  e0_cpython=0.75GB/s  e1_block=2.81GB/s
+newline_every_4096          e0_cpython=0.82GB/s  e1_block=3.15GB/s
+newline_every_64            e0_cpython=0.64GB/s  e1_block=2.52GB/s
+quote_every_8               e0_cpython=0.82GB/s  e1_block=0.87GB/s
+all_latin1_e9               e0_cpython=0.48GB/s  e1_block=0.32GB/s
+sentence_like               e0_cpython=0.82GB/s  e1_block=3.08GB/s

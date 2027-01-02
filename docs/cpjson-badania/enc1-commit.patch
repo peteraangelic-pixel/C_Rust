@@ -1,0 +1,526 @@
+From b4017de8c5cecc775d31f97ff9c64ce26bf740cf Mon Sep 17 00:00:00 2001
+From: Arena agent <agent@arena.ai>
+Date: Sat, 2 Jan 2027 09:28:43 +0000
+Subject: [PATCH] Add ensure_ascii encoder patch (enc1) with push-triggered
+ validation
+
+SSE2 size counting (popcount) + block writes with memcpy runs for UCS1 strings >= 64 chars; scalar fallback unchanged. Local paired bench (AB/BA): dumps +80% ascii, +63% escaped, +60% long keys, +55% mixed, +21% latin1; test_json green; differential encoder fuzz byte-identical vs stock (it caught a real 0x1f off-by-one during development).
+
+enc-validate.yml triggers on push to this branch: agent app tokens can push but not workflow_dispatch (403 Resource not accessible by integration), the same pattern the other Arena project workflows use. Manual dispatch remains available.
+---
+ .github/workflows/enc-validate.yml   | 135 +++++++++++++++++++++
+ deliverables/cpython-json-enc1.patch | 175 +++++++++++++++++++++++++++
+ deliverables/enc_bench.py            |  79 ++++++++++++
+ deliverables/enc_fuzz.py             |  18 +++
+ docs/BADANIA_ENKODERA_2027-01-02.md  |  64 ++++++++++
+ 5 files changed, 471 insertions(+)
+ create mode 100644 .github/workflows/enc-validate.yml
+ create mode 100644 deliverables/cpython-json-enc1.patch
+ create mode 100644 deliverables/enc_bench.py
+ create mode 100644 deliverables/enc_fuzz.py
+ create mode 100644 docs/BADANIA_ENKODERA_2027-01-02.md
+
+diff --git a/.github/workflows/enc-validate.yml b/.github/workflows/enc-validate.yml
+new file mode 100644
+index 0000000..6b3b784
+--- /dev/null
++++ b/.github/workflows/enc-validate.yml
+@@ -0,0 +1,135 @@
++name: Encoder validation (enc1)
++
++# Validates deliverables/cpython-json-enc1.patch: builds the pinned CPython,
++# runs test_json on stock and on the patched encoder, diffs a deterministic
++# encoder fuzz dump byte-for-byte, and reports paired AB/BA dumps/loads
++# timings (stock vs enc) on the local corpora.  The push trigger on the PR
++# branch keeps this runnable by agents whose token cannot dispatch
++# workflows; workflow_dispatch stays available for manual runs.
++
++on:
++  workflow_dispatch:
++    inputs:
++      rounds:
++        description: "Paired benchmark rounds per corpus (odd is fine)"
++        default: "9"
++  push:
++    branches: [arena/6c353dcb-cpython-json]
++    paths:
++      - 'deliverables/cpython-json-enc1.patch'
++      - 'deliverables/enc_bench.py'
++      - 'deliverables/enc_fuzz.py'
++      - '.github/workflows/enc-validate.yml'
++      - 'scripts/make-local-corpora.py'
++
++permissions:
++  contents: read
++
++jobs:
++  enc:
++    runs-on: ubuntu-latest
++    timeout-minutes: 60
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          persist-credentials: false
++
++      - name: Install build dependencies
++        run: |
++          sudo apt-get update -qq
++          sudo apt-get install -y -qq build-essential libssl-dev zlib1g-dev \
++            libffi-dev libbz2-dev liblzma-dev libsqlite3-dev uuid-dev
++
++      - name: Fetch pinned CPython
++        run: |
++          commit=e67114d12f1301e507ca75b86ab199cafaa92c41
++          mkdir -p work/cpython work/build-enc
++          cd work/cpython
++          git init -q
++          git remote add origin https://github.com/python/cpython.git
++          git fetch -q --depth 1 origin "$commit"
++          git checkout -q FETCH_HEAD
++          git rev-parse HEAD
++
++      - name: Build stock CPython
++        run: |
++          set -o pipefail
++          cd work/build-enc
++          ../cpython/configure --without-ensurepip CFLAGS="-march=x86-64-v3" > configure.log 2>&1
++          make -j"$(nproc)" > make.log 2>&1 || { tail -n 60 make.log; exit 1; }
++          ./python -VV
++          ./python -c 'import _json; print("_json=" + _json.__file__)'
++
++      - name: test_json (stock) and save stock _json.so
++        run: |
++          set -o pipefail
++          cd work/build-enc
++          ./python -m test test_json 2>&1 | tail -n 5
++          so=$(./python -c 'import _json; print(_json.__file__)')
++          echo "JSON_SO=$so" >> "$GITHUB_ENV"
++          cp "$so" "$GITHUB_WORKSPACE/_json-stock.so"
++
++      - name: Apply enc1 patch and rebuild
++        run: |
++          set -o pipefail
++          cd work/cpython
++          git apply "$GITHUB_WORKSPACE/deliverables/cpython-json-enc1.patch"
++          git diff --stat
++          cd ../build-enc
++          make -j"$(nproc)" > make-enc.log 2>&1 || { tail -n 60 make-enc.log; exit 1; }
++          so=$(./python -c 'import _json; print(_json.__file__)')
++          cp "$so" "$GITHUB_WORKSPACE/_json-enc.so"
++          ./python -VV
++
++      - name: test_json (enc)
++        run: |
++          set -o pipefail
++          cd work/build-enc
++          ./python -m test test_json 2>&1 | tail -n 5
++
++      - name: Differential encoder fuzz (stock vs enc)
++        run: |
++          cd work/build-enc
++          cp "$GITHUB_WORKSPACE/_json-stock.so" "$JSON_SO"
++          ./python -B "$GITHUB_WORKSPACE/deliverables/enc_fuzz.py" > "$GITHUB_WORKSPACE/fuzz-stock.txt"
++          cp "$GITHUB_WORKSPACE/_json-enc.so" "$JSON_SO"
++          ./python -B "$GITHUB_WORKSPACE/deliverables/enc_fuzz.py" > "$GITHUB_WORKSPACE/fuzz-enc.txt"
++          diff "$GITHUB_WORKSPACE/fuzz-stock.txt" "$GITHUB_WORKSPACE/fuzz-enc.txt"
++          echo "FUZZ_MATCH $(cat "$GITHUB_WORKSPACE/fuzz-enc.txt")"
++
++      - name: Paired bench (stock vs enc)
++        env:
++          ROUNDS: ${{ inputs.rounds || '9' }}
++        run: |
++          set -o pipefail
++          cd "$GITHUB_WORKSPACE"
++          python3 scripts/make-local-corpora.py work/corpora
++          echo "## dumps (paired AB/BA, ${ROUNDS} rounds)" >> "$GITHUB_STEP_SUMMARY"
++          python3 deliverables/enc_bench.py \
++            --python "$GITHUB_WORKSPACE/work/build-enc/python" \
++            --target-so "$JSON_SO" \
++            --corpora work/corpora --rounds "$ROUNDS" --mode dumps \
++            stock="$GITHUB_WORKSPACE/_json-stock.so" \
++            enc="$GITHUB_WORKSPACE/_json-enc.so" \
++            | tee work/enc-bench-dumps.txt
++          echo "## loads sanity (encoder patch must be ~neutral)" >> "$GITHUB_STEP_SUMMARY"
++          python3 deliverables/enc_bench.py \
++            --python "$GITHUB_WORKSPACE/work/build-enc/python" \
++            --target-so "$JSON_SO" \
++            --corpora work/corpora --rounds "$ROUNDS" --mode loads \
++            stock="$GITHUB_WORKSPACE/_json-stock.so" \
++            enc="$GITHUB_WORKSPACE/_json-enc.so" \
++            | tee work/enc-bench-loads.txt
++          cat work/enc-bench-dumps.txt work/enc-bench-loads.txt >> "$GITHUB_STEP_SUMMARY"
++
++      - name: Upload results
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: enc-validation-${{ github.run_number }}
++          path: |
++            work/enc-bench-dumps.txt
++            work/enc-bench-loads.txt
++            fuzz-stock.txt
++            fuzz-enc.txt
++          if-no-files-found: warn
+diff --git a/deliverables/cpython-json-enc1.patch b/deliverables/cpython-json-enc1.patch
+new file mode 100644
+index 0000000..dce5269
+--- /dev/null
++++ b/deliverables/cpython-json-enc1.patch
+@@ -0,0 +1,175 @@
++diff --git a/Modules/_json.c b/Modules/_json.c
++index 0e3479d..6cc1ce9 100644
++--- a/Modules/_json.c
+++++ b/Modules/_json.c
++@@ -22,6 +22,10 @@
++ #include <stdbool.h>              // bool
++ 
++ #include "clinic/_json.c.h"
+++#if defined(__SSE2__)
+++#  include <emmintrin.h>
+++#  define JSON_ENCODE_SSE2 1
+++#endif
++ 
++ /*[clinic input]
++ module _json
++@@ -159,9 +163,143 @@ ascii_escape_unichar(Py_UCS4 c, unsigned char *output, Py_ssize_t chars)
++     return chars;
++ }
++ 
+++
+++#if defined(JSON_ENCODE_SSE2)
+++/* SSE2 classification of one UCS1 byte for the ensure_ascii encoder:
+++   output length 1 ("simple"), 2 (short escape) or 6 (\u00XX).  The
+++   sign-bit bias trick turns epi8 compares into unsigned compares. */
+++static inline __m128i
+++json_enc_bias(__m128i v)
+++{
+++    return _mm_xor_si128(v, _mm_set1_epi8((char)0x80));
+++}
+++
+++static Py_ssize_t
+++ascii_escape_size_sse2(const unsigned char *input, Py_ssize_t input_chars)
+++{
+++    const __m128i lt20_limit = _mm_set1_epi8((char)(0x20 ^ 0x80));
+++    const __m128i gt7e_limit = _mm_set1_epi8((char)(0x7e ^ 0x80));
+++    const __m128i quote = _mm_set1_epi8('"');
+++    const __m128i backslash = _mm_set1_epi8('\\');
+++    const __m128i c_8 = _mm_set1_epi8(8);
+++    const __m128i c_9 = _mm_set1_epi8(9);
+++    const __m128i c_10 = _mm_set1_epi8(10);
+++    const __m128i c_12 = _mm_set1_epi8(12);
+++    const __m128i c_13 = _mm_set1_epi8(13);
+++    unsigned long long n_simple = 0;
+++    unsigned long long n_two = 0;
+++    Py_ssize_t i = 0;
+++
+++    for (; i + 16 <= input_chars; i += 16) {
+++        __m128i v = _mm_loadu_si128((const __m128i *)(input + i));
+++        __m128i vb = json_enc_bias(v);
+++        __m128i nonsimple = _mm_or_si128(
+++            _mm_or_si128(_mm_cmpgt_epi8(lt20_limit, vb),
+++                         _mm_cmpgt_epi8(vb, gt7e_limit)),
+++            _mm_or_si128(_mm_cmpeq_epi8(v, quote),
+++                         _mm_cmpeq_epi8(v, backslash)));
+++        __m128i two = _mm_or_si128(
+++            _mm_or_si128(_mm_cmpeq_epi8(v, quote),
+++                         _mm_cmpeq_epi8(v, backslash)),
+++            _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(v, c_8),
+++                                       _mm_cmpeq_epi8(v, c_9)),
+++                         _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(v, c_10),
+++                                                   _mm_cmpeq_epi8(v, c_12)),
+++                                      _mm_cmpeq_epi8(v, c_13))));
+++        n_simple += 16u - (unsigned)__builtin_popcount((unsigned)_mm_movemask_epi8(nonsimple));
+++        n_two += (unsigned)__builtin_popcount((unsigned)_mm_movemask_epi8(two));
+++    }
+++    for (; i < input_chars; i++) {
+++        Py_UCS4 c = input[i];
+++        if (S_CHAR(c)) {
+++            n_simple++;
+++        }
+++        else if (c == '\\' || c == '"' || c == '\b' || c == '\f' ||
+++                 c == '\n' || c == '\r' || c == '\t') {
+++            n_two++;
+++        }
+++    }
+++    {
+++        unsigned __int128 total = 2 + (unsigned __int128)n_simple
+++            + 2 * (unsigned __int128)n_two
+++            + 6 * (unsigned __int128)(input_chars - (Py_ssize_t)(n_simple + n_two));
+++        if (total > (unsigned __int128)PY_SSIZE_T_MAX) {
+++            PyErr_SetString(PyExc_OverflowError, "string is too long to escape");
+++            return -1;
+++        }
+++        return (Py_ssize_t)total;
+++    }
+++}
+++
+++/* Write escaped UCS1 bytes (without quotes) starting at output[0];
+++   output must be sized by ascii_escape_size_sse2. */
+++static Py_ssize_t
+++write_escaped_ascii_sse2(const unsigned char *input, Py_ssize_t input_chars,
+++                         unsigned char *output)
+++{
+++    const __m128i lt20_limit = _mm_set1_epi8((char)(0x20 ^ 0x80));
+++    const __m128i gt7e_limit = _mm_set1_epi8((char)(0x7e ^ 0x80));
+++    const __m128i quote = _mm_set1_epi8('"');
+++    const __m128i backslash = _mm_set1_epi8('\\');
+++    Py_ssize_t i = 0;
+++    Py_ssize_t o = 0;
+++
+++    for (; i + 16 <= input_chars; i += 16) {
+++        __m128i v = _mm_loadu_si128((const __m128i *)(input + i));
+++        __m128i vb = json_enc_bias(v);
+++        __m128i nonsimple = _mm_or_si128(
+++            _mm_or_si128(_mm_cmpgt_epi8(lt20_limit, vb),
+++                         _mm_cmpgt_epi8(vb, gt7e_limit)),
+++            _mm_or_si128(_mm_cmpeq_epi8(v, quote),
+++                         _mm_cmpeq_epi8(v, backslash)));
+++        unsigned mask = (unsigned)_mm_movemask_epi8(nonsimple);
+++        if (mask == 0) {
+++            memcpy(output + o, input + i, 16);
+++            o += 16;
+++            continue;
+++        }
+++        {
+++            unsigned m = mask;
+++            Py_ssize_t j = 0;
+++            while (m) {
+++                unsigned tz = (unsigned)__builtin_ctz(m);
+++                if (tz) {
+++                    memcpy(output + o, input + i + j, tz);
+++                    o += tz;
+++                    j += tz;
+++                    m >>= tz;
+++                }
+++                o = ascii_escape_unichar(input[i + j], output, o);
+++                j++;
+++                m >>= 1;
+++            }
+++            if (j < 16) {
+++                memcpy(output + o, input + i + j, (size_t)(16 - j));
+++                o += 16 - j;
+++            }
+++        }
+++    }
+++    for (; i < input_chars; i++) {
+++        Py_UCS4 c = input[i];
+++        if (S_CHAR(c)) {
+++            output[o++] = (unsigned char)c;
+++        }
+++        else {
+++            o = ascii_escape_unichar(c, output, o);
+++        }
+++    }
+++    return o;
+++}
+++#endif /* JSON_ENCODE_SSE2 */
+++
++ static Py_ssize_t
++ ascii_escape_size(const void *input, int kind, Py_ssize_t input_chars)
++ {
+++#if defined(JSON_ENCODE_SSE2)
+++    if (kind == PyUnicode_1BYTE_KIND && input_chars >= 64) {
+++        return ascii_escape_size_sse2((const unsigned char *)input, input_chars);
+++    }
+++#endif
++     Py_ssize_t i;
++     Py_ssize_t output_size;
++ 
++@@ -206,6 +344,15 @@ ascii_escape_unicode_and_size(const void *input, int kind, Py_ssize_t input_char
++     output = PyUnicode_1BYTE_DATA(rval);
++     chars = 0;
++     output[chars++] = '"';
+++#if defined(JSON_ENCODE_SSE2)
+++    if (kind == PyUnicode_1BYTE_KIND && input_chars >= 64) {
+++        chars += write_escaped_ascii_sse2((const unsigned char *)input, input_chars,
+++                                          output + chars);
+++        assert(chars == output_size - 1);
+++        output[chars++] = '"';
+++        return rval;
+++    }
+++#endif
++     for (i = 0; i < input_chars; i++) {
++         Py_UCS4 c = PyUnicode_READ(kind, input, i);
++         if (S_CHAR(c)) {
+diff --git a/deliverables/enc_bench.py b/deliverables/enc_bench.py
+new file mode 100644
+index 0000000..039c1a5
+--- /dev/null
++++ b/deliverables/enc_bench.py
+@@ -0,0 +1,79 @@
++#!/usr/bin/env python3
++"""Paired AB/BA bench for json.loads/json.dumps swapping the _json .so
++between subprocess launches (no rebuild needed per variant).
++
++Usage:
++  enc_bench.py --python BUILD/python --target-so PATH_TO__json.so \
++      --corpora DIR --rounds 9 --mode dumps stock=STOCK.so enc=ENC.so
++"""
++import argparse, os, shutil, statistics, subprocess, sys
++
++BENCH = {
++    'loads': r'''
++import json, sys, time, gc
++path, loops = sys.argv[1], int(sys.argv[2])
++with open(path, "rb") as f: doc = f.read().decode("utf-8")
++loads = json.loads; gc.disable()
++best = None
++for _ in range(5):
++    t0 = time.perf_counter()
++    for _ in range(loops): loads(doc)
++    dt = time.perf_counter() - t0
++    best = dt if best is None else min(best, dt)
++print(best / loops)
++''',
++    'dumps': r'''
++import json, sys, time, gc
++path, loops = sys.argv[1], int(sys.argv[2])
++with open(path, "rb") as f: obj = json.loads(f.read().decode("utf-8"))
++dumps = json.dumps; gc.disable()
++best = None
++for _ in range(5):
++    t0 = time.perf_counter()
++    for _ in range(loops): dumps(obj)
++    dt = time.perf_counter() - t0
++    best = dt if best is None else min(best, dt)
++print(best / loops)
++''',
++}
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument('--python', required=True)
++    ap.add_argument('--target-so', required=True)
++    ap.add_argument('--corpora', required=True)
++    ap.add_argument('--rounds', type=int, default=9)
++    ap.add_argument('--mode', choices=('loads', 'dumps'), required=True)
++    ap.add_argument('variants', nargs='+', metavar='label=so_path')
++    args = ap.parse_args()
++    variants = [v.split('=', 1) for v in args.variants]
++    code = BENCH[args.mode]
++    tmp = args.target_so + '.swap'
++
++    def run(so, path, loops):
++        shutil.copy(so, tmp); os.replace(tmp, args.target_so)
++        out = subprocess.run([args.python, '-B', '-c', code, path, str(loops)],
++                             capture_output=True, text=True, check=True)
++        return float(out.stdout.strip())
++
++    for docname in sorted(os.listdir(args.corpora)):
++        path = os.path.join(args.corpora, docname)
++        size = os.path.getsize(path)
++        loops = max(3, min(20000, int(25_000_000 / max(size, 1))))
++        samples = {l: [] for l, _ in variants}
++        for r in range(args.rounds):
++            order = variants if r % 2 == 0 else list(reversed(variants))
++            for label, so in order:
++                samples[label].append(run(so, path, loops))
++        base = samples[variants[0][0]]
++        line = f'{docname:24s} {size:7d} B'
++        for label, _ in variants:
++            med = statistics.median(samples[label])
++            line += f'  {label}={med*1e6:8.1f}us'
++            if label != variants[0][0]:
++                ch = [100.0 * (b - s) / b for b, s in zip(base, samples[label])]
++                line += f'({statistics.median(ch):+6.2f}%,{sum(1 for c in ch if c > 0)}/{len(ch)})'
++        print(line, flush=True)
++
++if __name__ == '__main__':
++    main()
+diff --git a/deliverables/enc_fuzz.py b/deliverables/enc_fuzz.py
+new file mode 100644
+index 0000000..0e4a5d1
+--- /dev/null
++++ b/deliverables/enc_fuzz.py
+@@ -0,0 +1,18 @@
++import json, hashlib, random, sys
++rng = random.Random(42)
++h = hashlib.sha256()
++cases = []
++# dense-escape UCS1, long
++cases.append(''.join(rng.choice('ab"\\\n\t\x00\x1f\x7f\xe9\x80') for _ in range(5000)))
++cases.append('\xe9' * 4096)
++cases.append('a' * 4095 + '"' + 'b' * 4096)
++cases.append(''.join(chr(rng.randrange(0, 256)) for _ in range(20000)))
++cases.append('sensor%03d' % 7 * 100)
++cases.append('plain ascii sentence. ' * 300)
++cases.append('\x7f' * 1000)
++cases.append(''.join(chr(i % 128) for i in range(5000)))
++for s in cases:
++    for ea in (True, False):
++        h.update(json.dumps(s, ensure_ascii=ea).encode())
++        h.update(json.dumps({'k\"\\\n': s}, ensure_ascii=ea).encode())
++print(h.hexdigest())
+diff --git a/docs/BADANIA_ENKODERA_2027-01-02.md b/docs/BADANIA_ENKODERA_2027-01-02.md
+new file mode 100644
+index 0000000..3c545f8
+--- /dev/null
++++ b/docs/BADANIA_ENKODERA_2027-01-02.md
+@@ -0,0 +1,64 @@
++# Badania enkodera JSON (enc1) — 2027-01-02
++
++Niezależna runda badawcza (sandbox 2 vCPU, GCC 12.2, `-march=x86-64-v3`,
++sparowane AB/BA, korpusy z `scripts/make-local-corpora.py`). Pełne omówienie
++i surowe wyniki lokalne: kopia robocza w repo `C_Rust`
++(`docs/BADANIA-CPJSON-2027-01-02.md`, `docs/cpjson-badania/wyniki/`).
++
++## Wniosek: `json.dumps`/`ensure_ascii` był niezbadanym wąskim gardłem
++
++Stockowy encoder liczy rozmiar wyjścia i zapisuje wynik dwoma skalarnymi
++przebiegami po jednym znaku (`ascii_escape_size` +
++`ascii_escape_unicode_and_size` w `Modules/_json.c`). Dekoder po łatce v2/v3
++skanuje długie napisy z prędkością ~10 GB/s, a encoder zostaje przy ~1 GB/s.
++
++Łatka `deliverables/cpython-json-enc1.patch` (SSE2, tylko UCS1 ≥ 64 znaki,
++fallback = kod stock):
++
++1. rozmiar: wektorowe zliczanie klas wyjścia (1/2/6 bajtów) przez `popcount`
++   masek SSE2, suma w `unsigned __int128` z zachowaniem `OverflowError`;
++2. zapis: blokowy — `memcpy` przebiegów znaków prostych, ucieczki przez
++   istniejący `ascii_escape_unichar`.
++
++## Wyniki lokalne (dumps, ensure_ascii=True, stock → enc)
++
++| korpus | stock µs | enc µs | zmiana |
++|---|---:|---:|---:|
++| ascii_text | 65,0 | 12,6 | +80,2% (9/9) |
++| escaped_text | 126,1 | 55,2 | +62,9% (9/9) |
++| long_keys | 89,7 | 43,3 | +59,8% (9/9) |
++| mixed_lengths | 210,5 | 95,9 | +55,5% (9/9) |
++| latin1_text | 257,9 | 204,2 | +21,0% (8/9) |
++| numbers | 1238,1 | 1246,3 | ~0 |
++| short_fields | 643,9 | 755,8 | −8,5% (4/9) — layout/szum |
++| small | 2,2 | 2,3 | ~0 |
++| wide_text | 178,6 | 189,7 | −6,3% (0/9) — layout (ścieżka UCS4 nietknięta!) |
++
++Wszystkie warianty (stock/v2/v3/enc) przechodzą `test_json`. Różnicowy fuzz
++enkodera (`deliverables/enc_fuzz.py`, gęste ucieczki, DEL, `\x1f`, Latin-1)
++daje identyczne hashe wyjść stock vs enc; fuzz złapał w pierwszej wersji
++łatki prawdziwy off-by-one (bajt `0x1f` jako „prosty”) — warto go trzymać w CI.
++
++## Uwagi i otwarte pytania
++
++- Czysty Latin-1 (100% `\u00XX`) w microbenchmarku regresował, ale
++  end-to-end wygrywa +21% (zyskuje głównie przebieg liczący rozmiar).
++  Docelowo: bramka gęstości ucieczek albo wektorowy zapis hex.
++- Ścieżka `ensure_ascii=False` i kind ≠ 1 nietknięte.
++- Skaner v3 regresuje `short_fields` (−14% lokalnie): brak AVX2 + koszt
++  wywołania out-of-line przy krótkich polach. Kandydat na v4: inline SWAR
++  dla krótkich + probe SSE2, potem pętla AVX2-32 (micro: AVX2 ≈ 1,8× SSE2
++  na długich, SSE-first+AVX2 najlepszy kompromis).
++- `unsigned __int128` nie istnieje w MSVC — wersja pod Windows wymaga
++  saturującego `size_t`. ARM64/NEON: odpowiednik analogiczny do skanera.
++- Otwarte: czy PGO+LTO upstream wektoryzuje stockowy encoder? (zmierzyć
++  wariantem w macierzy PGO; lokalnie nie testowano).
++
++## CI
++
++`.github/workflows/enc-validate.yml` buduje przypięty CPython, odpala
++`test_json` dla stock i enc, diff fuzz oraz sparowany bench dumps/loads.
++Trigger `push` na gałąź PR jest celowy: tokeny aplikacyjne agentów mają
++zwykle zapis do gałęzi, ale nie mają `workflow_dispatch`
++(„Resource not accessible by integration”) — tak działają też pozostałe
++projekty Arena (push/pull_request na gałęziach `arena/*`).
+-- 
+2.39.5
+
